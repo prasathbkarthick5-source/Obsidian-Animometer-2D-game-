@@ -12,7 +12,7 @@ export class Game {
     window.addEventListener("resize", () => this.resize());
     this.input = new Input();
     this.player = new Player(96, 610);
-    this.state = "start";
+    this.state = "menu";
     this.elapsed = 0;
     this.collected = 0;
     this.platforms = [

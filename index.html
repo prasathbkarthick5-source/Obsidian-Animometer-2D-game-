@@ -7,8 +7,8 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <main class="game-shell">
-      <header class="topbar">
+    <main class="game-shell menu-active">
+      <header class="topbar hidden">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true"></span>
           <div>
@@ -22,7 +22,133 @@
       <section class="canvas-wrap" aria-label="Obsidian Anemometer game">
         <canvas id="gameCanvas" width="1280" height="720"></canvas>
 
-        <div id="startOverlay" class="overlay">
+        <div id="mainMenu" class="main-menu" aria-label="Main menu">
+          <div class="menu-atmosphere" aria-hidden="true">
+            <span class="gear gear-one"></span>
+            <span class="gear gear-two"></span>
+            <span class="menu-spark spark-one"></span>
+            <span class="menu-spark spark-two"></span>
+            <span class="menu-spark spark-three"></span>
+          </div>
+
+          <div class="menu-brand">
+            <div class="brand-emblem" aria-hidden="true">
+              <span class="emblem-ring"></span>
+              <span class="emblem-core"></span>
+            </div>
+            <p>THE CLOCKWORK EXPEDITION</p>
+            <h2><span>OBSIDIAN</span> ANEMOMETER</h2>
+          </div>
+
+          <nav class="menu-nav" aria-label="Game menu">
+            <button class="menu-item primary" id="playGameButton" type="button">
+              <span class="menu-index">01</span>
+              <span><b>PLAY GAME</b><small>Continue expedition</small></span>
+              <i>›</i>
+            </button>
+            <button class="menu-item" data-panel="levelsPanel" type="button">
+              <span class="menu-index">02</span>
+              <span><b>LEVEL SELECTION</b><small>Choose a region</small></span>
+              <i>›</i>
+            </button>
+            <button class="menu-item" data-panel="storyPanel" type="button">
+              <span class="menu-index">03</span>
+              <span><b>STORY</b><small>Chronicle of the Veil</small></span>
+              <i>›</i>
+            </button>
+            <button class="menu-item" data-panel="howPanel" type="button">
+              <span class="menu-index">04</span>
+              <span><b>HOW TO PLAY</b><small>Controls & objectives</small></span>
+              <i>›</i>
+            </button>
+            <button class="menu-item" data-panel="settingsPanel" type="button">
+              <span class="menu-index">05</span>
+              <span><b>SETTINGS</b><small>Audio & display</small></span>
+              <i>›</i>
+            </button>
+            <button class="menu-item" data-panel="creditsPanel" type="button">
+              <span class="menu-index">06</span>
+              <span><b>CREDITS</b><small>The expedition crew</small></span>
+              <i>›</i>
+            </button>
+          </nav>
+
+          <div class="menu-status">
+            <span><i></i> ENGINE READY</span>
+            <span>PHASE 03</span>
+          </div>
+        </div>
+
+        <section id="levelsPanel" class="menu-panel" aria-label="Level selection">
+          <button class="panel-back" type="button" aria-label="Back to menu">‹ BACK</button>
+          <p class="panel-eyebrow">EXPEDITION ATLAS // 03 REGIONS</p>
+          <h2>SELECT REGION</h2>
+          <div class="level-grid">
+            <button class="level-card locked" type="button" disabled>
+              <span class="level-number">01</span>
+              <b>ASHEN RIDGE</b>
+              <small>LOCKED</small>
+            </button>
+            <button class="level-card active" id="quarryLevelButton" type="button">
+              <span class="level-number">02</span>
+              <b>GLASS QUARRY</b>
+              <small>ACTIVE EXPEDITION</small>
+            </button>
+            <button class="level-card locked" type="button" disabled>
+              <span class="level-number">03</span>
+              <b>AZURE PEAK</b>
+              <small>LOCKED</small>
+            </button>
+          </div>
+        </section>
+
+        <section id="storyPanel" class="menu-panel text-panel" aria-label="Story">
+          <button class="panel-back" type="button" aria-label="Back to menu">‹ BACK</button>
+          <p class="panel-eyebrow">FIELD ARCHIVE // ENTRY 118</p>
+          <h2>THE CHRONICLE OF THE VEIL</h2>
+          <p>When the world's final storms fell silent, the Aether Guild built the Obsidian Anemometer—a great instrument designed to measure the wind between worlds.</p>
+          <p>Now, its chambers are dark. You are the last surveyor sent to recover the prism shards, relight the beacons, and wake the buried engine beneath the volcanic glass.</p>
+        </section>
+
+        <section id="howPanel" class="menu-panel text-panel" aria-label="How to play">
+          <button class="panel-back" type="button" aria-label="Back to menu">‹ BACK</button>
+          <p class="panel-eyebrow">SURVEYOR'S HANDBOOK</p>
+          <h2>HOW TO PLAY</h2>
+          <div class="instruction-grid">
+            <div><span>A / D</span><b>MOVE</b></div>
+            <div><span>W / SPACE</span><b>JUMP</b></div>
+            <div><span>P / ESC</span><b>PAUSE</b></div>
+            <div><span>◆</span><b>COLLECT SHARDS</b></div>
+          </div>
+          <p>Recover every prism shard, then reach the illuminated beacon to complete the expedition.</p>
+        </section>
+
+        <section id="settingsPanel" class="menu-panel text-panel" aria-label="Settings">
+          <button class="panel-back" type="button" aria-label="Back to menu">‹ BACK</button>
+          <p class="panel-eyebrow">CALIBRATION CONSOLE</p>
+          <h2>SETTINGS</h2>
+          <label class="setting-row">
+            <span><b>MASTER VOLUME</b><small>Interface & environment</small></span>
+            <input id="volumeRange" type="range" min="0" max="100" value="72" />
+          </label>
+          <label class="setting-row">
+            <span><b>ATMOSPHERIC EFFECTS</b><small>Fog, embers & glow</small></span>
+            <input id="effectsToggle" type="checkbox" checked />
+          </label>
+        </section>
+
+        <section id="creditsPanel" class="menu-panel text-panel" aria-label="Credits">
+          <button class="panel-back" type="button" aria-label="Back to menu">‹ BACK</button>
+          <p class="panel-eyebrow">AETHER GUILD // FINAL ROSTER</p>
+          <h2>CREDITS</h2>
+          <div class="credits-grid">
+            <div><small>DESIGN & ENGINEERING</small><b>OBSIDIAN EXPEDITION TEAM</b></div>
+            <div><small>WORLD OF</small><b>THE GLASS QUARRY</b></div>
+            <div><small>BUILD</small><b>PHASE 03 // STEAMPUNK EDITION</b></div>
+          </div>
+        </section>
+
+        <div id="startOverlay" class="overlay hidden">
           <div class="overlay-card">
             <p class="eyebrow">DEPTH 02 // IGNIS VEIN</p>
             <h2>THE GLASS QUARRY</h2>
