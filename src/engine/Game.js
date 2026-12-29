@@ -60,6 +60,26 @@ export class Game {
       { x: 654, y: 370, scale: 1.02, speed: 1.34, phase: 2.1 },
       { x: 1118, y: 468, scale: 0.76, speed: 1.08, phase: 4.2 },
     ];
+    this.volcanicAsh = Array.from({ length: 110 }, (_, i) => ({
+      x: (i * 137 + 71) % 1280,
+      y: (i * 83 + 31) % 720,
+      size: 0.7 + (i % 5) * 0.45,
+      speed: 7 + (i % 9),
+      sway: 8 + (i % 18),
+      phase: i * 0.43,
+    }));
+    this.windParticles = Array.from({ length: 28 }, (_, i) => ({
+      x: (i * 219 + 40) % 1280,
+      y: 120 + ((i * 67) % 470),
+      length: 18 + (i % 6) * 7,
+      speed: 42 + (i % 8) * 8,
+      phase: i * 0.27,
+    }));
+    this.smokePlumes = [
+      { x: 80, y: 330, phase: 0.2 },
+      { x: 720, y: 260, phase: 2.1 },
+      { x: 1120, y: 330, phase: 4.4 },
+    ];
     this.bindTouch();
     this.lastTime = performance.now();
     requestAnimationFrame((time) => this.loop(time));
@@ -174,6 +194,8 @@ export class Game {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.width, this.height);
     this.drawQuarrySky(ctx);
+    this.drawParallaxRidges(ctx);
+    this.drawSmoke(ctx);
     this.drawLavaRiver(ctx);
     this.drawObsidianBackdrops(ctx);
     this.drawSteamPipes(ctx);
@@ -186,6 +208,8 @@ export class Game {
       if (!shard.collected) this.drawShard(ctx, shard);
     });
     this.drawEmbers(ctx);
+    this.drawVolcanicAsh(ctx);
+    this.drawWindParticles(ctx);
     this.drawPlayer(ctx);
     this.drawHeatVignette(ctx);
     this.drawHud(ctx);
@@ -400,12 +424,29 @@ export class Game {
     ctx.bezierCurveTo(1080, 575, 1190, 650, 1300, 610);
     ctx.stroke();
 
-    ctx.globalAlpha = 0.36;
-    ctx.fillStyle = "#ffd45a";
-    for (let i = 0; i < 18; i++) {
-      const x = (i * 89 + this.elapsed * 18) % 1280;
-      const y = 650 + Math.sin(i * 1.7 + this.elapsed * 2) * 24;
-      ctx.fillRect(x, y, 24 + (i % 3) * 12, 2);
+    ctx.globalAlpha = 0.78;
+    ctx.lineCap = "round";
+    for (let i = 0; i < 22; i++) {
+      const progress = ((i * 61 + this.elapsed * (38 + i % 4 * 7)) % 1280) / 1280;
+      const x = progress * 1280;
+      const y = 648 - 18 * Math.sin(progress * Math.PI * 2.2) +
+        Math.sin(i * 1.7 + this.elapsed * 2) * 12;
+      ctx.strokeStyle = i % 3 === 0 ? "#fff1a1" : "#ff9b32";
+      ctx.lineWidth = 1.5 + (i % 4);
+      ctx.beginPath();
+      ctx.moveTo(x - 32 - (i % 3) * 8, y);
+      ctx.bezierCurveTo(x - 14, y - 8, x + 12, y + 7, x + 28 + (i % 4) * 5, y - 2);
+      ctx.stroke();
+    }
+
+    ctx.globalCompositeOperation = "screen";
+    ctx.fillStyle = "rgba(255, 188, 68, 0.18)";
+    for (let i = 0; i < 13; i++) {
+      const x = (i * 113 + this.elapsed * (12 + i % 5)) % 1280;
+      const y = 635 + Math.sin(i * 2.1 + this.elapsed * 1.4) * 27;
+      ctx.beginPath();
+      ctx.arc(x, y, 2 + i % 3, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -450,9 +491,10 @@ export class Game {
   drawCrystal(ctx, crystal) {
     ctx.save();
     ctx.translate(crystal.x, crystal.y);
-    ctx.scale(crystal.scale, crystal.scale);
+    const shimmer = 1 + Math.sin(this.elapsed * 2.2 + crystal.x * 0.02) * 0.045;
+    ctx.scale(crystal.scale * shimmer, crystal.scale * shimmer);
     ctx.shadowColor = crystal.color;
-    ctx.shadowBlur = 22;
+    ctx.shadowBlur = 22 + (Math.sin(this.elapsed * 2 + crystal.x) + 1) * 8;
     ctx.fillStyle = crystal.color;
     ctx.globalAlpha = 0.75;
     ctx.beginPath();
@@ -708,6 +750,111 @@ export class Game {
     ctx.beginPath();
     ctx.arc(0, 0, radius * 0.38, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+  }
+
+  drawParallaxRidges(ctx) {
+    ctx.save();
+    const drift = Math.sin(this.elapsed * 0.08) * 18;
+    ctx.translate(drift * 0.25, 0);
+    ctx.fillStyle = "rgba(17, 19, 27, 0.72)";
+    ctx.beginPath();
+    ctx.moveTo(-80, 390);
+    ctx.lineTo(40, 300); ctx.lineTo(170, 410); ctx.lineTo(310, 260);
+    ctx.lineTo(470, 390); ctx.lineTo(620, 230); ctx.lineTo(820, 410);
+    ctx.lineTo(980, 280); ctx.lineTo(1160, 390); ctx.lineTo(1360, 250);
+    ctx.lineTo(1360, 520); ctx.lineTo(-80, 520);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(189, 105, 62, 0.08)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.translate(-drift * 0.7, 55);
+    ctx.fillStyle = "rgba(10, 12, 18, 0.62)";
+    ctx.beginPath();
+    ctx.moveTo(-80, 430);
+    ctx.lineTo(110, 335); ctx.lineTo(250, 425); ctx.lineTo(430, 300);
+    ctx.lineTo(610, 430); ctx.lineTo(790, 320); ctx.lineTo(980, 420);
+    ctx.lineTo(1180, 315); ctx.lineTo(1360, 420);
+    ctx.lineTo(1360, 520); ctx.lineTo(-80, 520);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawSmoke(ctx) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    this.smokePlumes.forEach((plume) => {
+      for (let i = 0; i < 9; i++) {
+        const rise = ((this.elapsed * 12 + i * 36 + plume.phase * 20) % 210);
+        const wobble = Math.sin(this.elapsed * 0.7 + plume.phase + i * 0.9) * (12 + i * 1.8);
+        const radius = 18 + i * 4;
+        const alpha = (1 - rise / 210) * 0.12;
+        const x = plume.x + wobble;
+        const y = plume.y - rise;
+        const smoke = ctx.createRadialGradient(x, y, 2, x, y, radius);
+        smoke.addColorStop(0, `rgba(194, 196, 194, ${alpha * 1.4})`);
+        smoke.addColorStop(0.55, `rgba(112, 116, 123, ${alpha})`);
+        smoke.addColorStop(1, "rgba(72, 76, 84, 0)");
+        ctx.fillStyle = smoke;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+    ctx.restore();
+  }
+
+  drawVolcanicAsh(ctx) {
+    if (document.body.classList.contains("atmospheric-off")) return;
+    ctx.save();
+    ctx.fillStyle = "#a09ba0";
+    for (const ash of this.volcanicAsh) {
+      ash.y += ash.speed * 0.004;
+      ash.x += Math.sin(this.elapsed * 0.55 + ash.phase) * 0.04 -
+        0.015;
+      if (ash.y > 730) {
+        ash.y = -12;
+        ash.x = (ash.x + 263) % 1280;
+      }
+      if (ash.x < -10) ash.x = 1290;
+      ctx.globalAlpha = 0.16 + (ash.phase % 1) * 0.28;
+      ctx.save();
+      ctx.translate(ash.x, ash.y);
+      ctx.rotate(ash.phase + this.elapsed * 0.18);
+      ctx.fillRect(-ash.size, -ash.size * 0.35, ash.size * 2, ash.size * 0.7);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  drawWindParticles(ctx) {
+    if (document.body.classList.contains("atmospheric-off")) return;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.globalCompositeOperation = "screen";
+    for (const particle of this.windParticles) {
+      particle.x += particle.speed * 0.016;
+      if (particle.x > 1320) {
+        particle.x = -particle.length;
+        particle.y = 110 + ((particle.phase * 211) % 480);
+      }
+      const curve = Math.sin(this.elapsed * 0.8 + particle.phase) * 5;
+      ctx.globalAlpha = 0.12 + (particle.phase % 0.4);
+      ctx.strokeStyle = "#b9c6c8";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(particle.x - particle.length, particle.y);
+      ctx.quadraticCurveTo(
+        particle.x - particle.length * 0.45,
+        particle.y + curve,
+        particle.x,
+        particle.y - curve * 0.25
+      );
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
