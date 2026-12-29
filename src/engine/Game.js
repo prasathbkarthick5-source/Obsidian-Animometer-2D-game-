@@ -35,6 +35,26 @@ export class Game {
       { x: 1120, y: 616, collected: false },
     ];
     this.beacon = { x: 1124, y: 615, width: 54, height: 53 };
+    this.embers = Array.from({ length: 75 }, (_, i) => ({
+      x: (i * 193 + 37) % 1280,
+      y: (i * 97 + 40) % 720,
+      size: 1 + (i % 4),
+      speed: 8 + (i % 12),
+      drift: (i % 7) - 3,
+      phase: i * 0.31,
+    }));
+    this.fogBands = [
+      { y: 410, width: 520, speed: 9, phase: 0 },
+      { y: 505, width: 640, speed: -7, phase: 2.4 },
+      { y: 625, width: 760, speed: 5, phase: 4.1 },
+    ];
+    this.crystals = [
+      { x: 135, y: 646, scale: 1.2, color: "#72f4e7" },
+      { x: 360, y: 530, scale: 0.72, color: "#7ba4ff" },
+      { x: 602, y: 418, scale: 0.9, color: "#d95cff" },
+      { x: 834, y: 646, scale: 1.1, color: "#72f4e7" },
+      { x: 1092, y: 370, scale: 0.78, color: "#a85cff" },
+    ];
     this.bindTouch();
     this.lastTime = performance.now();
     requestAnimationFrame((time) => this.loop(time));
@@ -148,28 +168,19 @@ export class Game {
   draw() {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.width, this.height);
-    const gradient = ctx.createLinearGradient(0, 0, 0, this.height);
-    gradient.addColorStop(0, "#15243d");
-    gradient.addColorStop(0.62, "#0b1728");
-    gradient.addColorStop(1, "#07101b");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, this.width, this.height);
-
-    ctx.strokeStyle = "rgba(76, 121, 151, 0.10)";
-    ctx.lineWidth = 1;
-    for (let x = 0; x < this.width; x += 64) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, this.height); ctx.stroke();
-    }
-    for (let y = 0; y < this.height; y += 64) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this.width, y); ctx.stroke();
-    }
-
+    this.drawQuarrySky(ctx);
+    this.drawLavaRiver(ctx);
+    this.drawObsidianBackdrops(ctx);
+    this.drawFog(ctx);
+    this.crystals.forEach((crystal) => this.drawCrystal(ctx, crystal));
     this.drawBeacon(ctx);
     this.platforms.forEach((platform) => this.drawPlatform(ctx, platform));
     this.shards.forEach((shard) => {
       if (!shard.collected) this.drawShard(ctx, shard);
     });
+    this.drawEmbers(ctx);
     this.drawPlayer(ctx);
+    this.drawHeatVignette(ctx);
     this.drawHud(ctx);
 
     if (this.state === "paused") {
@@ -184,16 +195,31 @@ export class Game {
   }
 
   drawPlatform(ctx, platform) {
-    ctx.fillStyle = "#172238";
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.8)";
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 12;
+    ctx.fillStyle = "#090d14";
     ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
-    ctx.fillStyle = "#263852";
-    ctx.fillRect(platform.x, platform.y, platform.width, 7);
-    ctx.strokeStyle = "rgba(87, 160, 184, 0.16)";
-    ctx.lineWidth = 2;
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    const top = ctx.createLinearGradient(platform.x, platform.y, platform.x, platform.y + 18);
+    top.addColorStop(0, "#5b6271");
+    top.addColorStop(0.18, "#242b38");
+    top.addColorStop(1, "#11141d");
+    ctx.fillStyle = top;
+    ctx.fillRect(platform.x, platform.y, platform.width, 10);
+    ctx.fillStyle = "rgba(185, 190, 205, 0.42)";
+    ctx.fillRect(platform.x + 8, platform.y + 2, platform.width - 16, 1);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(platform.x + 10, platform.y + 12);
-    ctx.lineTo(platform.x + platform.width - 10, platform.y + 12);
+    for (let x = platform.x + 18; x < platform.x + platform.width; x += 42) {
+      ctx.moveTo(x, platform.y + 10);
+      ctx.lineTo(x - 14, platform.y + platform.height);
+    }
     ctx.stroke();
+    ctx.restore();
   }
 
   drawShard(ctx, shard) {
@@ -204,7 +230,7 @@ export class Game {
     ctx.rotate(Math.PI / 4);
     ctx.shadowColor = "#80eff1";
     ctx.shadowBlur = 20;
-    ctx.fillStyle = "#77dbe0";
+    ctx.fillStyle = "#a78cff";
     ctx.fillRect(-10, -10, 20, 20);
     ctx.strokeStyle = "#e2ffff";
     ctx.lineWidth = 2;
@@ -260,7 +286,7 @@ export class Game {
     ctx.strokeRect(24.5, 22.5, 213, 91);
     ctx.fillStyle = "#76b9c8";
     ctx.font = "700 11px Rajdhani, sans-serif";
-    ctx.fillText("WIND SHARDS", 40, 49);
+    ctx.fillText("PRISM SHARDS", 40, 49);
     ctx.fillStyle = "#ecffff";
     ctx.font = "800 19px Manrope, sans-serif";
     ctx.fillText(`${this.collected} / ${this.shards.length}`, 40, 78);
@@ -273,5 +299,175 @@ export class Game {
     ctx.fillRect(40, 91, 180, 8);
     ctx.fillStyle = "#65cbd1";
     ctx.fillRect(40, 91, 180 * (this.collected / this.shards.length), 8);
+  }
+
+  drawQuarrySky(ctx) {
+    const sky = ctx.createRadialGradient(970, 260, 30, 970, 260, 700);
+    sky.addColorStop(0, "#4b1715");
+    sky.addColorStop(0.28, "#24131a");
+    sky.addColorStop(0.68, "#10131e");
+    sky.addColorStop(1, "#070911");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    ctx.fillStyle = "rgba(255, 126, 58, 0.035)";
+    ctx.beginPath();
+    ctx.arc(900, 290, 170, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(255, 173, 92, 0.035)";
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath();
+      ctx.ellipse(850 + i * 90, 130 + (i % 2) * 90, 170, 24, -0.12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  drawObsidianBackdrops(ctx) {
+    ctx.save();
+    ctx.fillStyle = "#080a10";
+    ctx.strokeStyle = "#171922";
+    ctx.lineWidth = 2;
+
+    const formations = [
+      [0, 720, 0, 430, 95, 305, 155, 720],
+      [170, 720, 150, 470, 242, 535, 302, 720],
+      [410, 720, 390, 385, 500, 462, 560, 720],
+      [660, 720, 635, 300, 770, 390, 850, 720],
+      [920, 720, 905, 430, 1010, 270, 1118, 720],
+      [1120, 720, 1080, 350, 1220, 470, 1280, 720],
+    ];
+    formations.forEach((p, index) => {
+      ctx.beginPath();
+      ctx.moveTo(p[0], p[1]);
+      ctx.lineTo(p[2], p[3]);
+      ctx.lineTo(p[4], p[5]);
+      ctx.lineTo(p[6], p[7]);
+      ctx.closePath();
+      const shine = ctx.createLinearGradient(p[2], p[3], p[6], p[7]);
+      shine.addColorStop(0, index % 2 ? "#171923" : "#20212b");
+      shine.addColorStop(0.55, "#090a10");
+      shine.addColorStop(1, "#15151d");
+      ctx.fillStyle = shine;
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    ctx.strokeStyle = "rgba(135, 146, 170, 0.12)";
+    ctx.beginPath();
+    ctx.moveTo(95, 305); ctx.lineTo(155, 720);
+    ctx.moveTo(390, 385); ctx.lineTo(500, 462); ctx.lineTo(560, 720);
+    ctx.moveTo(635, 300); ctx.lineTo(770, 390); ctx.lineTo(850, 720);
+    ctx.moveTo(1010, 270); ctx.lineTo(1118, 720);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawLavaRiver(ctx) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-20, 700);
+    ctx.bezierCurveTo(180, 650, 310, 690, 460, 620);
+    ctx.bezierCurveTo(600, 555, 760, 665, 920, 620);
+    ctx.bezierCurveTo(1080, 575, 1190, 650, 1300, 610);
+    ctx.lineTo(1300, 720);
+    ctx.lineTo(-20, 720);
+    ctx.closePath();
+    const lava = ctx.createLinearGradient(0, 590, 0, 720);
+    lava.addColorStop(0, "#ffb12b");
+    lava.addColorStop(0.09, "#ff5a18");
+    lava.addColorStop(0.45, "#9a190c");
+    lava.addColorStop(1, "#26070a");
+    ctx.fillStyle = lava;
+    ctx.shadowColor = "#ff4916";
+    ctx.shadowBlur = 26;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.strokeStyle = "rgba(255, 224, 114, 0.55)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-20, 700);
+    ctx.bezierCurveTo(180, 650, 310, 690, 460, 620);
+    ctx.bezierCurveTo(600, 555, 760, 665, 920, 620);
+    ctx.bezierCurveTo(1080, 575, 1190, 650, 1300, 610);
+    ctx.stroke();
+
+    ctx.globalAlpha = 0.36;
+    ctx.fillStyle = "#ffd45a";
+    for (let i = 0; i < 18; i++) {
+      const x = (i * 89 + this.elapsed * 18) % 1280;
+      const y = 650 + Math.sin(i * 1.7 + this.elapsed * 2) * 24;
+      ctx.fillRect(x, y, 24 + (i % 3) * 12, 2);
+    }
+    ctx.restore();
+  }
+
+  drawFog(ctx) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    this.fogBands.forEach((band) => {
+      const offset = Math.sin(this.elapsed * 0.12 + band.phase) * 180 +
+        this.elapsed * band.speed;
+      const x = ((offset + 700) % (1280 + band.width)) - band.width;
+      const fog = ctx.createRadialGradient(x + band.width / 2, band.y, 20, x + band.width / 2, band.y, band.width / 2);
+      fog.addColorStop(0, "rgba(170, 189, 202, 0.10)");
+      fog.addColorStop(0.55, "rgba(115, 137, 152, 0.055)");
+      fog.addColorStop(1, "rgba(80, 100, 112, 0)");
+      ctx.fillStyle = fog;
+      ctx.fillRect(x, band.y - 90, band.width, 180);
+    });
+    ctx.restore();
+  }
+
+  drawEmbers(ctx) {
+    ctx.save();
+    ctx.fillStyle = "#ff9b42";
+    ctx.shadowColor = "#ff5318";
+    ctx.shadowBlur = 8;
+    this.embers.forEach((ember) => {
+      ember.y -= ember.speed * 0.008;
+      ember.x += ember.drift * 0.006 + Math.sin(this.elapsed + ember.phase) * 0.12;
+      if (ember.y < -10) {
+        ember.y = 720;
+        ember.x = (ember.x + 137) % 1280;
+      }
+      ctx.globalAlpha = 0.35 + (Math.sin(this.elapsed * 3 + ember.phase) + 1) * 0.28;
+      ctx.beginPath();
+      ctx.arc(ember.x, ember.y, ember.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  drawCrystal(ctx, crystal) {
+    ctx.save();
+    ctx.translate(crystal.x, crystal.y);
+    ctx.scale(crystal.scale, crystal.scale);
+    ctx.shadowColor = crystal.color;
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = crystal.color;
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(0, -38); ctx.lineTo(18, -8); ctx.lineTo(13, 20);
+    ctx.lineTo(-12, 20); ctx.lineTo(-18, -8); ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+    ctx.beginPath();
+    ctx.moveTo(0, -38); ctx.lineTo(3, 18); ctx.lineTo(-12, 20);
+    ctx.lineTo(-18, -8); ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawHeatVignette(ctx) {
+    ctx.save();
+    const vignette = ctx.createRadialGradient(640, 360, 220, 640, 360, 760);
+    vignette.addColorStop(0, "rgba(255, 120, 50, 0)");
+    vignette.addColorStop(0.72, "rgba(18, 8, 12, 0)");
+    vignette.addColorStop(1, "rgba(32, 7, 7, 0.52)");
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, this.width, this.height);
+    ctx.restore();
   }
 }
