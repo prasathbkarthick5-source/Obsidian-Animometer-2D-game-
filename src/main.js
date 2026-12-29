@@ -58,6 +58,19 @@ document.getElementById("windDirectionRange").addEventListener("input", (event) 
   game.windPhysics.direction = Number(event.target.value) * Math.PI / 180;
 });
 
+document.getElementById("targetSpeedRange").addEventListener("input", (event) => {
+  game.windPhysics.targetSpeed = Number(event.target.value);
+});
+
+document.getElementById("calibrateTowerButton").addEventListener("click", () => {
+  const tower = game.anemometerTowers[game.selectedTower];
+  if (!tower || !tower.targetGauge) return;
+  const actual = Math.max(0.1, tower.speed);
+  tower.manualGain = Math.max(0.3, Math.min(2.5, tower.manualGain * tower.targetGauge / actual));
+  game.windPhysics.calibrationFeedback = `TOWER ${game.selectedTower + 1} CALIBRATION APPLIED`;
+  game.windPhysics.feedbackTone = "drift";
+});
+
 window.addEventListener("keydown", (event) => {
   if (event.code === "Escape" || event.code === "KeyP") {
     if (!event.repeat) {

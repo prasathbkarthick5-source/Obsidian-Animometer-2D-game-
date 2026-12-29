@@ -90,6 +90,10 @@ export class Game {
       turbulencePhase: 1.7,
       cupRadiusMeters: 1.8,
       cupSlipRatio: 0.72,
+      targetSpeed: 12,
+      calibrationStatus: "CALIBRATION REQUIRED",
+      calibrationFeedback: "ADJUST TOWER OUTPUT",
+      feedbackTone: "warning",
     };
     this.bindTouch();
     this.lastTime = performance.now();
@@ -273,6 +277,50 @@ export class Game {
     wind.averageSpeed =
       this.anemometerTowers.reduce((sum, tower) => sum + tower.measuredSpeed, 0) /
       this.anemometerTowers.length;
+    this.updateCalibrationStatus();
+  }
+
+  updateCalibrationStatus() {
+    const wind = this.windPhysics;
+    let balanced = 0;
+    let warnings = 0;
+    const expected =
+      wind.targetSpeed *
+      (0.92 + 0.08 * Math.sin(this.elapsed * 0.3));
+
+    this.anemometerTowers.forEach((tower) => {
+      const actual = tower.speed;
+      const targetWind =
+        expected * tower.exposure * tower.positionFactor * tower.alignment;
+      const targetAngularVelocity =
+        (targetWind * wind.cupSlipRatio) / wind.cupRadiusMeters;
+      tower.targetGauge =
+        ((targetAngularVelocity * 60) / (Math.PI * 2)) * tower.manualGain;
+      tower.calibrationError = Math.abs(actual - tower.targetGauge) / Math.max(1, tower.targetGauge);
+      tower.calibrationState =
+        tower.calibrationError <= 0.08
+          ? "balanced"
+          : tower.calibrationError <= 0.18
+            ? "drift"
+            : "warning";
+
+      if (tower.calibrationState === "balanced") balanced += 1;
+      if (tower.calibrationState === "warning") warnings += 1;
+    });
+
+    if (balanced === this.anemometerTowers.length) {
+      wind.calibrationStatus = "SYSTEM BALANCED";
+      wind.calibrationFeedback = "ALL TOWER ADJUSTMENTS CORRECT";
+      wind.feedbackTone = "correct";
+    } else if (warnings > 0) {
+      wind.calibrationStatus = "WARNING // TOWER DRIFT";
+      wind.calibrationFeedback = "RECALIBRATE OUT-OF-RANGE TOWER";
+      wind.feedbackTone = "warning";
+    } else {
+      wind.calibrationStatus = "CALIBRATING";
+      wind.calibrationFeedback = "FINE-TUNE MAST ALIGNMENT";
+      wind.feedbackTone = "drift";
+    }
   }
 
   resize() {
@@ -523,6 +571,96 @@ export class Game {
     ctx.fillRect(this.width - 222, 91, 180, 8);
     ctx.fillStyle = "#c77d48";
     ctx.fillRect(this.width - 222, 91, 180 * Math.min(1, (wind.averageSpeed || 0) / 30), 8);
+
+    this.drawCalibrationConsole(ctx);
+  }
+
+  drawCalibrationConsole(ctx) {
+    const wind = this.windPhysics;
+    const x = this.width / 2 - 265;
+    const y = this.height - 136;
+    const width = 530;
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 11, 16, 0.91)";
+    ctx.fillRect(x, y, width, 112);
+    ctx.strokeStyle =
+      wind.feedbackTone === "correct"
+        ? "rgba(105, 220, 159, 0.64)"
+        : wind.feedbackTone === "drift"
+          ? "rgba(221, 169, 85, 0.64)"
+          : "rgba(235, 92, 70, 0.72)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 0.5, y + 0.5, width - 1, 111);
+
+    ctx.fillStyle = "#b18a60";
+    ctx.font = "700 9px Rajdhani, sans-serif";
+    ctx.fillText("THREE-TOWER CALIBRATION MATRIX", x + 16, y + 19);
+    ctx.fillStyle =
+      wind.feedbackTone === "correct"
+        ? "#78d6a2"
+        : wind.feedbackTone === "drift"
+          ? "#d9ad67"
+          : "#e16a58";
+    ctx.fillText(wind.calibrationStatus, x + 300, y + 19);
+
+    this.anemometerTowers.forEach((tower, index) => {
+      const gx = x + 16 + index * 168;
+      const gy = y + 38;
+      const gaugeWidth = 148;
+      const gaugeHeight = 54;
+      const stateColor =
+        tower.calibrationState === "balanced"
+          ? "#78d6a2"
+          : tower.calibrationState === "drift"
+            ? "#d9ad67"
+            : "#e16a58";
+
+      ctx.fillStyle = "rgba(42, 45, 50, 0.9)";
+      ctx.fillRect(gx, gy, gaugeWidth, gaugeHeight);
+      ctx.strokeStyle = "rgba(174, 134, 91, 0.28)";
+      ctx.strokeRect(gx + 0.5, gy + 0.5, gaugeWidth - 1, gaugeHeight - 1);
+
+      ctx.fillStyle = "#8e7964";
+      ctx.font = "700 8px Rajdhani, sans-serif";
+      ctx.fillText(`TOWER 0${index + 1}`, gx + 8, gy + 12);
+      ctx.fillStyle = stateColor;
+      ctx.textAlign = "right";
+      ctx.fillText(tower.calibrationState?.toUpperCase() || "SYNC", gx + gaugeWidth - 8, gy + 12);
+      ctx.textAlign = "left";
+
+      const maxGauge = Math.max(12, wind.targetSpeed * 2);
+      const actualRatio = Math.max(0, Math.min(1, tower.speed / maxGauge));
+      const targetRatio = Math.max(0, Math.min(1, tower.targetGauge / maxGauge));
+      ctx.fillStyle = "#252b32";
+      ctx.fillRect(gx + 8, gy + 23, gaugeWidth - 16, 7);
+      ctx.fillStyle = "#57aeb2";
+      ctx.fillRect(gx + 8, gy + 23, (gaugeWidth - 16) * actualRatio, 7);
+      ctx.fillStyle = "#f0c27a";
+      ctx.fillRect(
+        gx + 8 + (gaugeWidth - 16) * targetRatio - 1,
+        gy + 19,
+        2,
+        15
+      );
+
+      ctx.fillStyle = "#d7ddd9";
+      ctx.font = "700 10px Rajdhani, sans-serif";
+      ctx.fillText(`${tower.speed?.toFixed(1) || "0.0"} RPM`, gx + 8, gy + 46);
+      ctx.fillStyle = "#9d886f";
+      ctx.textAlign = "right";
+      ctx.fillText(`TGT ${tower.targetGauge?.toFixed(1) || "0.0"}`, gx + gaugeWidth - 8, gy + 46);
+      ctx.textAlign = "left";
+    });
+
+    ctx.fillStyle =
+      wind.feedbackTone === "correct"
+        ? "#78d6a2"
+        : wind.feedbackTone === "drift"
+          ? "#d9ad67"
+          : "#e16a58";
+    ctx.font = "700 8px Rajdhani, sans-serif";
+    ctx.fillText(wind.calibrationFeedback, x + 16, y + 104);
+    ctx.restore();
   }
 
   drawQuarrySky(ctx) {
@@ -1059,7 +1197,12 @@ export class Game {
     if (!tower) return;
     ctx.save();
     ctx.translate(tower.x, tower.y - 208 * tower.scale);
-    ctx.strokeStyle = "rgba(244, 193, 112, 0.72)";
+    ctx.strokeStyle =
+      tower.calibrationState === "balanced"
+        ? "rgba(105, 220, 159, 0.82)"
+        : tower.calibrationState === "drift"
+          ? "rgba(221, 169, 85, 0.82)"
+          : "rgba(235, 92, 70, 0.82)";
     ctx.lineWidth = 2;
     ctx.setLineDash([8, 7]);
     ctx.rotate(this.elapsed * 0.16);
