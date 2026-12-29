@@ -60,6 +60,7 @@ export class Game {
       { x: 654, y: 370, scale: 1.02, speed: 1.34, phase: 2.1, angle: 0.35, direction: 1, mastOffset: 0, component: true, manualGain: 1 },
       { x: 1118, y: 468, scale: 0.76, speed: 1.08, phase: 4.2, angle: -0.25, direction: -1, mastOffset: 0, component: true, manualGain: 1 },
     ];
+    this.levelId = "level1";
     this.selectedTower = 0;
     this.dragMode = null;
     this.dragPointerId = null;
@@ -114,6 +115,7 @@ export class Game {
       { from: 0, to: 1, efficiency: 0.72, seal: 0.96, phase: 0.2 },
       { from: 1, to: 2, efficiency: 0.76, seal: 0.98, phase: 1.7 },
     ];
+    this.setLevel("level1");
     this.bindTouch();
     this.lastTime = performance.now();
     requestAnimationFrame((time) => this.loop(time));
@@ -448,7 +450,7 @@ export class Game {
   calibrateSelectedTower() {
     const challenge = this.challenge;
     if (!challenge.active || challenge.outcome !== "running") return false;
-    if (challenge.charges <= 0) {
+    if (challenge.charges !== Number.POSITIVE_INFINITY && challenge.charges <= 0) {
       this.windPhysics.calibrationFeedback = "NO CALIBRATION CHARGES REMAIN";
       this.windPhysics.feedbackTone = "warning";
       return false;
@@ -461,11 +463,11 @@ export class Game {
       0.3,
       Math.min(2.5, tower.manualGain * tower.targetGauge / actual)
     );
-    challenge.charges -= 1;
+    if (challenge.charges !== Number.POSITIVE_INFINITY) challenge.charges -= 1;
     challenge.equilibrium = Math.max(0, challenge.equilibrium - 0.18);
     challenge.score = Math.max(0, challenge.score - 20);
     this.windPhysics.calibrationFeedback =
-      `TOWER ${this.selectedTower + 1} CALIBRATION APPLIED // CHARGES ${challenge.charges}`;
+      `TOWER ${this.selectedTower + 1} CALIBRATION APPLIED // UNLIMITED ADJUSTMENTS`;
     this.windPhysics.feedbackTone = "drift";
     return true;
   }
@@ -478,7 +480,9 @@ export class Game {
 
     if (success) {
       const timeBonus = Math.round(challenge.remaining * 25);
-      const chargeBonus = challenge.charges * 500;
+      const chargeBonus = challenge.charges === Number.POSITIVE_INFINITY
+        ? 300
+        : challenge.charges * 500;
       const balanceBonus = Math.round(challenge.equilibriumRequired * 100);
       challenge.score = Math.round(challenge.score + timeBonus + chargeBonus + balanceBonus);
       challenge.status = "EQUILIBRIUM ACHIEVED";
@@ -491,14 +495,19 @@ export class Game {
     }
 
     challenge.bestScore = Math.max(challenge.bestScore, challenge.score);
+    const chargeText = challenge.charges === Number.POSITIVE_INFINITY
+      ? "Unlimited"
+      : challenge.charges;
     document.getElementById("challengeMessage").textContent =
-      `Score ${challenge.score} // Time ${challenge.remaining.toFixed(1)}s // Charges ${challenge.charges}`;
+      `Score ${challenge.score} // Time ${challenge.remaining.toFixed(1)}s // Adjustments ${chargeText}`;
     document.getElementById("challengeOverlay").classList.remove("hidden");
   }
 
   resetCalibrationChallenge() {
     this.challenge.remaining = this.challenge.duration;
-    this.challenge.charges = 8;
+    this.challenge.charges = this.levelId === "level1"
+      ? Number.POSITIVE_INFINITY
+      : 8;
     this.challenge.equilibrium = 0;
     this.challenge.score = 0;
     this.challenge.streak = 0;
@@ -506,6 +515,42 @@ export class Game {
     this.challenge.outcome = "running";
     this.challenge.active = true;
     document.getElementById("challengeOverlay").classList.add("hidden");
+  }
+
+  setLevel(levelId) {
+    this.levelId = levelId;
+    if (levelId === "level1") {
+      this.anemometerTowers = [
+        { x: 360, y: 520, scale: 0.88, speed: 0.6, phase: 0.3, angle: 0, direction: 1, mastOffset: 0, component: true, manualGain: 1 },
+        { x: 900, y: 520, scale: 0.88, speed: 0.6, phase: 1.8, angle: 0, direction: 1, mastOffset: 0, component: true, manualGain: 1 },
+      ];
+      this.windConduits = [
+        { from: 0, to: 1, efficiency: 0.84, seal: 1, phase: 0.4 },
+      ];
+      this.windPhysics.baseSpeed = 20.576;
+      this.windPhysics.targetSpeed = 20.576;
+      this.windPhysics.direction = 0;
+      this.challenge.duration = 120;
+      this.challenge.remaining = 120;
+      this.challenge.charges = Number.POSITIVE_INFINITY;
+      this.challenge.equilibriumRequired = 3;
+      this.challenge.status = "LEVEL 1 // BEGINNER";
+    } else {
+      this.anemometerTowers = [
+        { x: 180, y: 470, scale: 0.82, speed: 0.92, phase: 0.4, angle: 0, direction: 1, mastOffset: 0, component: true, manualGain: 1 },
+        { x: 654, y: 370, scale: 1.02, speed: 1.34, phase: 2.1, angle: 0.35, direction: 1, mastOffset: 0, component: true, manualGain: 1 },
+        { x: 1118, y: 468, scale: 0.76, speed: 1.08, phase: 4.2, angle: -0.25, direction: -1, mastOffset: 0, component: true, manualGain: 1 },
+      ];
+      this.windConduits = [
+        { from: 0, to: 1, efficiency: 0.72, seal: 0.96, phase: 0.2 },
+        { from: 1, to: 2, efficiency: 0.76, seal: 0.98, phase: 1.7 },
+      ];
+      this.challenge.duration = 90;
+      this.challenge.remaining = 90;
+      this.challenge.charges = 8;
+      this.challenge.equilibriumRequired = 4;
+    }
+    this.selectedTower = 0;
   }
 
   resize() {
@@ -791,7 +836,10 @@ export class Game {
     ctx.fillStyle = "#d7ddd9";
     ctx.textAlign = "right";
     ctx.font = "700 12px Rajdhani, sans-serif";
-    ctx.fillText(`CHARGES ${challenge.charges}`, x + width - 12, y + 39);
+    const chargeText = challenge.charges === Number.POSITIVE_INFINITY
+      ? "UNLIMITED"
+      : `${challenge.charges} CHARGES`;
+    ctx.fillText(chargeText, x + width - 12, y + 39);
     ctx.textAlign = "left";
 
     ctx.fillStyle = "#263b50";

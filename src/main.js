@@ -27,11 +27,35 @@ function beginExpedition() {
 }
 
 document.getElementById("playGameButton").addEventListener("click", () => {
-  beginExpedition();
+  game.setLevel("level1");
+  game.resetCalibrationChallenge();
+  closeMenuPanels();
+  mainMenu.classList.add("hidden");
+  document.querySelector(".topbar").classList.remove("hidden");
+  document.querySelector(".game-shell").classList.remove("menu-active");
+  document.getElementById("tutorialOverlay").classList.remove("hidden");
 });
 
 document.getElementById("quarryLevelButton").addEventListener("click", () => {
+  game.setLevel("level2");
+  game.resetCalibrationChallenge();
   beginExpedition();
+});
+
+document.getElementById("ashenLevelButton").addEventListener("click", () => {
+  game.setLevel("level1");
+  game.resetCalibrationChallenge();
+  closeMenuPanels();
+  mainMenu.classList.add("hidden");
+  document.querySelector(".topbar").classList.remove("hidden");
+  document.querySelector(".game-shell").classList.remove("menu-active");
+  document.getElementById("tutorialOverlay").classList.remove("hidden");
+});
+
+document.getElementById("tutorialStartButton").addEventListener("click", () => {
+  document.getElementById("tutorialOverlay").classList.add("hidden");
+  startOverlay.classList.add("hidden");
+  game.start();
 });
 
 document.querySelectorAll("[data-panel]").forEach((button) => {
@@ -59,7 +83,7 @@ document.getElementById("windDirectionRange").addEventListener("input", (event) 
 });
 
 document.getElementById("targetSpeedRange").addEventListener("input", (event) => {
-  game.windPhysics.targetSpeed = Number(event.target.value);
+  game.windPhysics.targetSpeed = Number(event.target.value) * 0.514444;
 });
 
 document.getElementById("calibrateTowerButton").addEventListener("click", () => {

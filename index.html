@@ -37,7 +37,7 @@
             <input id="windDirectionRange" type="range" min="0" max="360" step="1" value="11" />
           </label>
           <label class="wind-range">TARGET SPEED
-            <input id="targetSpeedRange" type="range" min="4" max="24" step="0.5" value="12" />
+            <input id="targetSpeedRange" type="range" min="10" max="60" step="1" value="40" />
           </label>
           <button id="calibrateTowerButton" type="button" title="Calibrate selected tower">CAL</button>
           <button id="conduitToggleButton" class="active" type="button" title="Toggle wind conduits">FLOW</button>
@@ -106,10 +106,10 @@
           <p class="panel-eyebrow">EXPEDITION ATLAS // 03 REGIONS</p>
           <h2>SELECT REGION</h2>
           <div class="level-grid">
-            <button class="level-card locked" type="button" disabled>
+            <button class="level-card active" id="ashenLevelButton" type="button">
               <span class="level-number">01</span>
               <b>ASHEN RIDGE</b>
-              <small>LOCKED</small>
+              <small>BEGINNER // 40.0 KT</small>
             </button>
             <button class="level-card active" id="quarryLevelButton" type="button">
               <span class="level-number">02</span>
@@ -198,6 +198,20 @@
             <h2 id="challengeTitle">SYSTEM OUT OF BALANCE</h2>
             <p id="challengeMessage"></p>
             <button id="challengeRestartButton" type="button">RETRY CHALLENGE</button>
+          </div>
+        </div>
+
+        <div id="tutorialOverlay" class="overlay hidden">
+          <div class="overlay-card tutorial-card">
+            <p class="eyebrow">LEVEL 1 // ASHEN RIDGE</p>
+            <h2>WIND TOWER BASICS</h2>
+            <div class="tutorial-steps">
+              <div><b>1</b><span>Drag a tower mast or select it with the console.</span></div>
+              <div><b>2</b><span>Rotate the wind cups until the live needle points into the wind.</span></div>
+              <div><b>3</b><span>Calibrate both towers toward the <strong>40.0 KT</strong> target.</span></div>
+            </div>
+            <p>Unlimited adjustments are enabled. Keep both towers balanced to complete the puzzle.</p>
+            <button id="tutorialStartButton" type="button">BEGIN CALIBRATION</button>
           </div>
         </div>
 

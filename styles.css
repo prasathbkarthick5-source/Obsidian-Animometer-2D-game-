@@ -756,6 +756,44 @@ kbd {
   display: none;
 }
 
+.tutorial-card {
+  width: min(560px, calc(100% - 40px));
+}
+
+.tutorial-steps {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0;
+  text-align: left;
+}
+
+.tutorial-steps div {
+  display: grid;
+  grid-template-columns: 38px 1fr;
+  align-items: center;
+  min-height: 54px;
+  border: 1px solid rgba(205, 150, 91, 0.22);
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.tutorial-steps b {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  margin: auto;
+  place-items: center;
+  border: 1px solid #c18a53;
+  border-radius: 50%;
+  color: #dcbf8f;
+  font: 700 12px "Rajdhani", sans-serif;
+}
+
+.tutorial-steps span {
+  color: #adb6b7;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 @keyframes gearTurn {
   to { transform: rotate(360deg); }
 }
