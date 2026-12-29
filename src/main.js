@@ -39,7 +39,11 @@ document.getElementById("playGameButton").addEventListener("click", () => {
 document.getElementById("quarryLevelButton").addEventListener("click", () => {
   game.setLevel("level2");
   game.resetCalibrationChallenge();
-  beginExpedition();
+  closeMenuPanels();
+  mainMenu.classList.add("hidden");
+  document.querySelector(".topbar").classList.remove("hidden");
+  document.querySelector(".game-shell").classList.remove("menu-active");
+  document.getElementById("level2BriefingOverlay").classList.remove("hidden");
 });
 
 document.getElementById("ashenLevelButton").addEventListener("click", () => {
@@ -54,6 +58,12 @@ document.getElementById("ashenLevelButton").addEventListener("click", () => {
 
 document.getElementById("tutorialStartButton").addEventListener("click", () => {
   document.getElementById("tutorialOverlay").classList.add("hidden");
+  startOverlay.classList.add("hidden");
+  game.start();
+});
+
+document.getElementById("level2StartButton").addEventListener("click", () => {
+  document.getElementById("level2BriefingOverlay").classList.add("hidden");
   startOverlay.classList.add("hidden");
   game.start();
 });

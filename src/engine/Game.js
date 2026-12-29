@@ -507,7 +507,9 @@ export class Game {
     this.challenge.remaining = this.challenge.duration;
     this.challenge.charges = this.levelId === "level1"
       ? Number.POSITIVE_INFINITY
-      : 8;
+      : this.levelId === "level2"
+        ? 10
+        : 8;
     this.challenge.equilibrium = 0;
     this.challenge.score = 0;
     this.challenge.streak = 0;
@@ -535,20 +537,25 @@ export class Game {
       this.challenge.charges = Number.POSITIVE_INFINITY;
       this.challenge.equilibriumRequired = 3;
       this.challenge.status = "LEVEL 1 // BEGINNER";
-    } else {
+    } else if (levelId === "level2") {
       this.anemometerTowers = [
-        { x: 180, y: 470, scale: 0.82, speed: 0.92, phase: 0.4, angle: 0, direction: 1, mastOffset: 0, component: true, manualGain: 1 },
-        { x: 654, y: 370, scale: 1.02, speed: 1.34, phase: 2.1, angle: 0.35, direction: 1, mastOffset: 0, component: true, manualGain: 1 },
-        { x: 1118, y: 468, scale: 0.76, speed: 1.08, phase: 4.2, angle: -0.25, direction: -1, mastOffset: 0, component: true, manualGain: 1 },
+        { x: 180, y: 470, scale: 0.82, speed: 1.12, phase: 0.4, angle: -0.35, direction: 1, mastOffset: 0, component: true, manualGain: 1 },
+        { x: 654, y: 370, scale: 1.02, speed: 1.34, phase: 2.1, angle: 0.65, direction: 1, mastOffset: 0, component: true, manualGain: 1 },
+        { x: 1118, y: 468, scale: 0.76, speed: 1.08, phase: 4.2, angle: 2.15, direction: -1, mastOffset: 0, component: true, manualGain: 1 },
       ];
       this.windConduits = [
-        { from: 0, to: 1, efficiency: 0.72, seal: 0.96, phase: 0.2 },
-        { from: 1, to: 2, efficiency: 0.76, seal: 0.98, phase: 1.7 },
+        { from: 0, to: 1, efficiency: 0.64, seal: 0.88, phase: 0.2 },
+        { from: 1, to: 2, efficiency: 0.68, seal: 0.91, phase: 1.7 },
+        { from: 2, to: 0, efficiency: 0.58, seal: 0.84, phase: 3.1 },
       ];
+      this.windPhysics.baseSpeed = 23.148;
+      this.windPhysics.targetSpeed = 23.148;
+      this.windPhysics.direction = Math.PI * 0.5;
       this.challenge.duration = 90;
       this.challenge.remaining = 90;
-      this.challenge.charges = 8;
-      this.challenge.equilibriumRequired = 4;
+      this.challenge.charges = 10;
+      this.challenge.equilibriumRequired = 5;
+      this.challenge.status = "LEVEL 2 // INTERMEDIATE";
     }
     this.selectedTower = 0;
   }
