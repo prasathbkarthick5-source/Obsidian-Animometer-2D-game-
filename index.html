@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Obsidian Anemometer</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <div>
+            <p>OBSIDIAN</p>
+            <h1>ANEMOMETER</h1>
+          </div>
+        </div>
+        <button id="pauseButton" class="icon-button" type="button" aria-label="Pause game">II</button>
+      </header>
+
+      <section class="canvas-wrap" aria-label="Obsidian Anemometer game">
+        <canvas id="gameCanvas" width="1280" height="720"></canvas>
+
+        <div id="startOverlay" class="overlay">
+          <div class="overlay-card">
+            <p class="eyebrow">WIND EXPEDITION</p>
+            <h2>THE OBSIDIAN PEAK</h2>
+            <p>Collect every wind shard, then reach the beacon.</p>
+            <button id="startButton" type="button">BEGIN ASCENT</button>
+            <div class="controls">
+              <span><kbd>A</kbd><kbd>D</kbd> Move</span>
+              <span><kbd>W</kbd> / <kbd>SPACE</kbd> Jump</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="endOverlay" class="overlay hidden">
+          <div class="overlay-card">
+            <p class="eyebrow" id="endEyebrow">EXPEDITION COMPLETE</p>
+            <h2 id="endTitle">SUMMIT REACHED</h2>
+            <p id="endMessage"></p>
+            <button id="restartButton" type="button">CLIMB AGAIN</button>
+          </div>
+        </div>
+
+        <div class="touch-controls" aria-label="Touch controls">
+          <button id="touchLeft" type="button" aria-label="Move left">◀</button>
+          <button id="touchRight" type="button" aria-label="Move right">▶</button>
+          <button id="touchJump" class="jump" type="button" aria-label="Jump">▲</button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>
