@@ -223,9 +223,22 @@ export class Game {
     if (this.dragMode === "mast") {
       tower.x = Math.max(70, Math.min(1210, point.x));
       tower.y = Math.max(300, Math.min(650, point.y + 208 * tower.scale));
+      this.constrainTowerNavigation(tower);
     } else if (this.dragMode === "rotor") {
       tower.angle = Math.atan2(point.y - (tower.y - 208 * tower.scale), point.x - tower.x);
     }
+  }
+
+  constrainTowerNavigation(tower) {
+    if (!tower.navigation) return;
+    tower.x = Math.max(
+      tower.navigation.minX,
+      Math.min(tower.navigation.maxX, tower.x)
+    );
+    tower.y = Math.max(
+      tower.navigation.minY,
+      Math.min(tower.navigation.maxY, tower.y)
+    );
   }
 
   updateTowerControls(dt) {
@@ -243,6 +256,7 @@ export class Game {
     if (this.input.isDown("KeyL")) tower.x = Math.min(1210, tower.x + 150 * dt);
     if (this.input.isDown("KeyI")) tower.y = Math.max(300, tower.y - 120 * dt);
     if (this.input.isDown("KeyK")) tower.y = Math.min(650, tower.y + 120 * dt);
+    this.constrainTowerNavigation(tower);
     if (this.input.isDown("KeyZ")) tower.manualGain = Math.max(0.3, tower.manualGain - 0.9 * dt);
     if (this.input.isDown("KeyX")) tower.manualGain = Math.min(2.5, tower.manualGain + 0.9 * dt);
     if (this.input.isDown("KeyF")) this.windPhysics.baseSpeed = Math.max(0, this.windPhysics.baseSpeed - 5 * dt);
@@ -272,6 +286,11 @@ export class Game {
 
   updateWindPhysics(dt) {
     const wind = this.windPhysics;
+    wind.driftAngle = wind.driftEnabled
+      ? Math.sin(this.elapsed * 0.31) * 0.38 +
+        Math.sin(this.elapsed * 0.71 + 1.2) * 0.14
+      : 0;
+    const driftedDirection = wind.direction + wind.driftAngle;
     const gust =
       wind.baseSpeed *
       (1 +
@@ -279,8 +298,8 @@ export class Game {
         0.06 * Math.sin(this.elapsed * 1.73 + wind.turbulencePhase));
     wind.currentSpeed = Math.max(0, gust);
 
-    const windX = Math.cos(wind.direction);
-    const windY = Math.sin(wind.direction);
+    const windX = Math.cos(driftedDirection);
+    const windY = Math.sin(driftedDirection);
 
     this.anemometerTowers.forEach((tower) => {
       const rotorY = tower.y - 208 * tower.scale;
@@ -291,7 +310,7 @@ export class Game {
       const positionFactor = 0.72 + 0.28 * (1 - lateralDistance * lateralDistance);
 
       const rotorPlaneNormal = tower.angle + Math.PI / 2;
-      const relativeAngle = rotorPlaneNormal - wind.direction;
+      const relativeAngle = rotorPlaneNormal - driftedDirection;
       const alignment = 0.12 + 0.88 * Math.pow(Math.cos(relativeAngle), 2);
 
       const effectiveSpeed =
@@ -509,7 +528,9 @@ export class Game {
       ? Number.POSITIVE_INFINITY
       : this.levelId === "level2"
         ? 10
-        : 8;
+        : this.levelId === "level3"
+          ? 12
+          : 8;
     this.challenge.equilibrium = 0;
     this.challenge.score = 0;
     this.challenge.streak = 0;
@@ -522,6 +543,7 @@ export class Game {
   setLevel(levelId) {
     this.levelId = levelId;
     if (levelId === "level1") {
+      this.windPhysics.driftEnabled = false;
       this.anemometerTowers = [
         { x: 360, y: 520, scale: 0.88, speed: 0.6, phase: 0.3, angle: 0, direction: 1, mastOffset: 0, component: true, manualGain: 1 },
         { x: 900, y: 520, scale: 0.88, speed: 0.6, phase: 1.8, angle: 0, direction: 1, mastOffset: 0, component: true, manualGain: 1 },
@@ -538,6 +560,7 @@ export class Game {
       this.challenge.equilibriumRequired = 3;
       this.challenge.status = "LEVEL 1 // BEGINNER";
     } else if (levelId === "level2") {
+      this.windPhysics.driftEnabled = false;
       this.anemometerTowers = [
         { x: 180, y: 470, scale: 0.82, speed: 1.12, phase: 0.4, angle: -0.35, direction: 1, mastOffset: 0, component: true, manualGain: 1 },
         { x: 654, y: 370, scale: 1.02, speed: 1.34, phase: 2.1, angle: 0.65, direction: 1, mastOffset: 0, component: true, manualGain: 1 },
@@ -556,6 +579,29 @@ export class Game {
       this.challenge.charges = 10;
       this.challenge.equilibriumRequired = 5;
       this.challenge.status = "LEVEL 2 // INTERMEDIATE";
+    } else if (levelId === "level3") {
+      this.anemometerTowers = [
+        { x: 250, y: 430, scale: 0.92, speed: 1.25, phase: 0.6, angle: -0.8, direction: 1, mastOffset: 0, component: true, manualGain: 1,
+          navigation: { minX: 170, maxX: 330, minY: 390, maxY: 530 } },
+        { x: 640, y: 330, scale: 1.06, speed: 1.42, phase: 2.4, angle: 0.2, direction: -1, mastOffset: 0, component: true, manualGain: 1,
+          navigation: { minX: 540, maxX: 740, minY: 300, maxY: 470 } },
+        { x: 1030, y: 450, scale: 0.84, speed: 1.18, phase: 4.1, angle: 1.8, direction: 1, mastOffset: 0, component: true, manualGain: 1,
+          navigation: { minX: 950, maxX: 1110, minY: 390, maxY: 550 } },
+      ];
+      this.windConduits = [
+        { from: 0, to: 1, efficiency: 0.56, seal: 0.82, phase: 0.3 },
+        { from: 1, to: 2, efficiency: 0.60, seal: 0.86, phase: 1.9 },
+        { from: 2, to: 0, efficiency: 0.52, seal: 0.78, phase: 3.5 },
+      ];
+      this.windPhysics.baseSpeed = 25.722;
+      this.windPhysics.targetSpeed = 25.722;
+      this.windPhysics.direction = Math.PI * 1.5;
+      this.windPhysics.driftEnabled = true;
+      this.challenge.duration = 75;
+      this.challenge.remaining = 75;
+      this.challenge.charges = 12;
+      this.challenge.equilibriumRequired = 6;
+      this.challenge.status = "LEVEL 3 // HARD";
     }
     this.selectedTower = 0;
   }
@@ -658,6 +704,7 @@ export class Game {
     this.drawObsidianBackdrops(ctx);
     this.drawSteamPipes(ctx);
     this.drawWindConduits(ctx);
+    this.drawNavigationPaths(ctx);
     this.anemometerTowers.forEach((tower) => this.drawAnemometerTower(ctx, tower));
     this.drawTowerSelection(ctx);
     this.drawFog(ctx);
@@ -1193,8 +1240,8 @@ export class Game {
   drawWindConduits(ctx) {
     if (!this.windPhysics.conduitEnabled) return;
     const wind = this.windPhysics;
-    const windX = Math.cos(wind.direction);
-    const windY = Math.sin(wind.direction);
+    const windX = Math.cos(wind.direction + (wind.driftAngle || 0));
+    const windY = Math.sin(wind.direction + (wind.driftAngle || 0));
 
     ctx.save();
     ctx.lineCap = "round";
@@ -1589,6 +1636,29 @@ export class Game {
       );
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  drawNavigationPaths(ctx) {
+    if (this.levelId !== "level3") return;
+    ctx.save();
+    ctx.setLineDash([10, 8]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(109, 178, 178, 0.42)";
+    this.anemometerTowers.forEach((tower, index) => {
+      if (!tower.navigation) return;
+      const route = tower.navigation;
+      ctx.strokeRect(route.minX, route.minY - 208 * tower.scale,
+        route.maxX - route.minX, route.maxY - route.minY);
+      ctx.fillStyle = "rgba(109, 178, 178, 0.08)";
+      ctx.fillRect(route.minX, route.minY - 208 * tower.scale,
+        route.maxX - route.minX, route.maxY - route.minY);
+      ctx.fillStyle = "#7eb8b3";
+      ctx.font = "700 9px Rajdhani, sans-serif";
+      ctx.fillText(`ACCESS 0${index + 1}`, route.minX + 8,
+        route.minY - 208 * tower.scale + 16);
+    });
+    ctx.setLineDash([]);
     ctx.restore();
   }
 

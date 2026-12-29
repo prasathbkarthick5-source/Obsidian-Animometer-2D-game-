@@ -116,10 +116,10 @@
               <b>GLASS QUARRY</b>
               <small>3 TOWERS // 45.0 KT // 10 CHANGES</small>
             </button>
-            <button class="level-card locked" type="button" disabled>
+            <button class="level-card active" id="azureLevelButton" type="button">
               <span class="level-number">03</span>
               <b>AZURE PEAK</b>
-              <small>LOCKED</small>
+              <small>3 TOWERS // 50.0 KT // 12 CHANGES</small>
             </button>
           </div>
         </section>
@@ -211,6 +211,20 @@
               <div><b>3</b><span>Balance every tower at the <strong>45.0 KT</strong> target using 10 changes.</span></div>
             </div>
             <button id="level2StartButton" type="button">BEGIN LEVEL 2</button>
+          </div>
+        </div>
+
+        <div id="level3BriefingOverlay" class="overlay hidden">
+          <div class="overlay-card tutorial-card">
+            <p class="eyebrow">LEVEL 3 // AZURE PEAK</p>
+            <h2>DRIFTED WIND CHANNELS</h2>
+            <div class="tutorial-steps">
+              <div><b>1</b><span>Follow the marked access lanes and calibrate three towers.</span></div>
+              <div><b>2</b><span>Compensate for shifting crosswinds and drifting rotor alignment.</span></div>
+              <div><b>3</b><span>Reach <strong>50.0 KT</strong> equilibrium with 12 calibration changes.</span></div>
+            </div>
+            <p>Navigation paths are constrained; each mast must remain inside its assigned route.</p>
+            <button id="level3StartButton" type="button">BEGIN LEVEL 3</button>
           </div>
         </div>
 

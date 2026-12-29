@@ -68,6 +68,22 @@ document.getElementById("level2StartButton").addEventListener("click", () => {
   game.start();
 });
 
+document.getElementById("azureLevelButton").addEventListener("click", () => {
+  game.setLevel("level3");
+  game.resetCalibrationChallenge();
+  closeMenuPanels();
+  mainMenu.classList.add("hidden");
+  document.querySelector(".topbar").classList.remove("hidden");
+  document.querySelector(".game-shell").classList.remove("menu-active");
+  document.getElementById("level3BriefingOverlay").classList.remove("hidden");
+});
+
+document.getElementById("level3StartButton").addEventListener("click", () => {
+  document.getElementById("level3BriefingOverlay").classList.add("hidden");
+  startOverlay.classList.add("hidden");
+  game.start();
+});
+
 document.querySelectorAll("[data-panel]").forEach((button) => {
   button.addEventListener("click", () => openMenuPanel(button.dataset.panel));
 });
