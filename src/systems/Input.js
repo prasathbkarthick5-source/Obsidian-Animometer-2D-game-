@@ -9,7 +9,7 @@ export class Input {
     window.addEventListener("keydown", (event) => {
       const code = event.code;
       if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space", "KeyA", "KeyD", "KeyW",
-        "KeyQ", "KeyE", "KeyJ", "KeyL", "KeyI", "KeyK", "KeyZ", "KeyX", "KeyN", "KeyC",
+        "KeyQ", "KeyE", "KeyJ", "KeyL", "KeyI", "KeyK",         "KeyZ", "KeyX", "KeyN", "KeyC", "KeyF", "KeyG", "KeyH", "KeyV",
         "Digit1", "Digit2", "Digit3"].includes(code)) {
         event.preventDefault();
       }

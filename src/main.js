@@ -50,6 +50,14 @@ document.getElementById("effectsToggle").addEventListener("change", (event) => {
   document.body.classList.toggle("atmospheric-off", !event.target.checked);
 });
 
+document.getElementById("baseWindRange").addEventListener("input", (event) => {
+  game.windPhysics.baseSpeed = Number(event.target.value);
+});
+
+document.getElementById("windDirectionRange").addEventListener("input", (event) => {
+  game.windPhysics.direction = Number(event.target.value) * Math.PI / 180;
+});
+
 window.addEventListener("keydown", (event) => {
   if (event.code === "Escape" || event.code === "KeyP") {
     if (!event.repeat) {

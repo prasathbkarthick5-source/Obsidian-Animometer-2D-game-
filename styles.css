@@ -731,6 +731,21 @@ kbd {
   white-space: nowrap;
 }
 
+.tower-controls .wind-range {
+  grid-column: span 2;
+  display: grid;
+  grid-template-columns: 58px 82px;
+  align-items: center;
+  color: #9d8e78;
+  font: 700 8px "Rajdhani", sans-serif;
+  letter-spacing: 0.08em;
+}
+
+.tower-controls .wind-range input {
+  width: 82px;
+  accent-color: #c77d48;
+}
+
 .menu-active .tower-controls {
   display: none;
 }

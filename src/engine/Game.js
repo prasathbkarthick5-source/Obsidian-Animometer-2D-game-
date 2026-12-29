@@ -56,9 +56,9 @@ export class Game {
       { x: 1092, y: 370, scale: 0.78, color: "#a85cff" },
     ];
     this.anemometerTowers = [
-      { x: 180, y: 470, scale: 0.82, speed: 0.92, phase: 0.4, angle: 0, direction: 1, mastOffset: 0, component: true },
-      { x: 654, y: 370, scale: 1.02, speed: 1.34, phase: 2.1, angle: 0.35, direction: 1, mastOffset: 0, component: true },
-      { x: 1118, y: 468, scale: 0.76, speed: 1.08, phase: 4.2, angle: -0.25, direction: -1, mastOffset: 0, component: true },
+      { x: 180, y: 470, scale: 0.82, speed: 0.92, phase: 0.4, angle: 0, direction: 1, mastOffset: 0, component: true, manualGain: 1 },
+      { x: 654, y: 370, scale: 1.02, speed: 1.34, phase: 2.1, angle: 0.35, direction: 1, mastOffset: 0, component: true, manualGain: 1 },
+      { x: 1118, y: 468, scale: 0.76, speed: 1.08, phase: 4.2, angle: -0.25, direction: -1, mastOffset: 0, component: true, manualGain: 1 },
     ];
     this.selectedTower = 0;
     this.dragMode = null;
@@ -83,6 +83,14 @@ export class Game {
       { x: 720, y: 260, phase: 2.1 },
       { x: 1120, y: 330, phase: 4.4 },
     ];
+    this.windPhysics = {
+      baseSpeed: 8.4,
+      direction: Math.PI * 0.06,
+      gustPhase: 0.2,
+      turbulencePhase: 1.7,
+      cupRadiusMeters: 1.8,
+      cupSlipRatio: 0.72,
+    };
     this.bindTouch();
     this.lastTime = performance.now();
     requestAnimationFrame((time) => this.loop(time));
@@ -210,8 +218,12 @@ export class Game {
     if (this.input.isDown("KeyL")) tower.x = Math.min(1210, tower.x + 150 * dt);
     if (this.input.isDown("KeyI")) tower.y = Math.max(300, tower.y - 120 * dt);
     if (this.input.isDown("KeyK")) tower.y = Math.min(650, tower.y + 120 * dt);
-    if (this.input.isDown("KeyZ")) tower.speed = Math.max(0.2, tower.speed - 1.1 * dt);
-    if (this.input.isDown("KeyX")) tower.speed = Math.min(4.5, tower.speed + 1.1 * dt);
+    if (this.input.isDown("KeyZ")) tower.manualGain = Math.max(0.3, tower.manualGain - 0.9 * dt);
+    if (this.input.isDown("KeyX")) tower.manualGain = Math.min(2.5, tower.manualGain + 0.9 * dt);
+    if (this.input.isDown("KeyF")) this.windPhysics.baseSpeed = Math.max(0, this.windPhysics.baseSpeed - 5 * dt);
+    if (this.input.isDown("KeyG")) this.windPhysics.baseSpeed = Math.min(30, this.windPhysics.baseSpeed + 5 * dt);
+    if (this.input.isDown("KeyH")) this.windPhysics.direction = (this.windPhysics.direction - 0.7 * dt) % (Math.PI * 2);
+    if (this.input.isDown("KeyV")) this.windPhysics.direction = (this.windPhysics.direction + 0.7 * dt) % (Math.PI * 2);
   }
 
   applyTowerAction(action) {
@@ -219,6 +231,48 @@ export class Game {
     if (!tower) return;
     if (action === "reverse") tower.direction *= -1;
     if (action === "component") tower.component = !tower.component;
+  }
+
+  updateWindPhysics(dt) {
+    const wind = this.windPhysics;
+    const gust =
+      wind.baseSpeed *
+      (1 +
+        0.14 * Math.sin(this.elapsed * 0.67 + wind.gustPhase) +
+        0.06 * Math.sin(this.elapsed * 1.73 + wind.turbulencePhase));
+    wind.currentSpeed = Math.max(0, gust);
+
+    this.anemometerTowers.forEach((tower) => {
+      const rotorY = tower.y - 208 * tower.scale;
+      const heightMeters = Math.max(2, (720 - rotorY) / 38);
+      const exposure = Math.pow(heightMeters / 10, 0.145);
+
+      const lateralDistance = Math.abs(tower.x - 640) / 640;
+      const positionFactor = 0.72 + 0.28 * (1 - lateralDistance * lateralDistance);
+
+      const rotorPlaneNormal = tower.angle + Math.PI / 2;
+      const relativeAngle = rotorPlaneNormal - wind.direction;
+      const alignment = 0.12 + 0.88 * Math.pow(Math.cos(relativeAngle), 2);
+
+      const effectiveSpeed =
+        wind.currentSpeed * exposure * positionFactor * alignment * (tower.component ? 1 : 0);
+
+      const tipSpeed = effectiveSpeed * wind.cupSlipRatio;
+      const angularVelocity = tipSpeed / wind.cupRadiusMeters;
+      const targetRPM = (angularVelocity * 60) / (Math.PI * 2);
+
+      tower.measuredSpeed = effectiveSpeed;
+      tower.tipSpeed = tipSpeed;
+      tower.alignment = alignment;
+      tower.exposure = exposure;
+      tower.positionFactor = positionFactor;
+      tower.targetRPM = targetRPM * tower.manualGain;
+      tower.speed += (tower.targetRPM - tower.speed) * Math.min(1, dt * 3.2);
+    });
+
+    wind.averageSpeed =
+      this.anemometerTowers.reduce((sum, tower) => sum + tower.measuredSpeed, 0) /
+      this.anemometerTowers.length;
   }
 
   resize() {
@@ -272,6 +326,7 @@ export class Game {
   update(dt) {
     this.elapsed += dt;
     this.updateTowerControls(dt);
+    this.updateWindPhysics(dt);
     this.player.update(this.input, dt);
     this.player.vy += 1800 * dt;
     Physics.resolvePlayer(this.player, this.platforms, dt);
@@ -446,6 +501,28 @@ export class Game {
     ctx.fillRect(40, 91, 180, 8);
     ctx.fillStyle = "#65cbd1";
     ctx.fillRect(40, 91, 180 * (this.collected / this.shards.length), 8);
+
+    const wind = this.windPhysics;
+    const directionDeg = ((wind.direction * 180 / Math.PI) + 360) % 360;
+    ctx.fillStyle = "rgba(9, 20, 34, 0.88)";
+    ctx.fillRect(this.width - 238, 22, 214, 92);
+    ctx.strokeStyle = "rgba(205, 150, 91, 0.28)";
+    ctx.strokeRect(this.width - 237.5, 22.5, 213, 91);
+    ctx.fillStyle = "#c09a69";
+    ctx.font = "700 11px Rajdhani, sans-serif";
+    ctx.fillText("WIND TELEMETRY", this.width - 222, 49);
+    ctx.fillStyle = "#ecffff";
+    ctx.font = "800 19px Manrope, sans-serif";
+    ctx.fillText(`${wind.averageSpeed?.toFixed(1) || "0.0"} m/s`, this.width - 222, 78);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#d9b985";
+    ctx.font = "700 12px Rajdhani, sans-serif";
+    ctx.fillText(`${directionDeg.toFixed(0)}°`, this.width - 42, 78);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#263b50";
+    ctx.fillRect(this.width - 222, 91, 180, 8);
+    ctx.fillStyle = "#c77d48";
+    ctx.fillRect(this.width - 222, 91, 180 * Math.min(1, (wind.averageSpeed || 0) / 30), 8);
   }
 
   drawQuarrySky(ctx) {
@@ -954,7 +1031,8 @@ export class Game {
     ctx.lineCap = "round";
     ctx.globalCompositeOperation = "screen";
     for (const particle of this.windParticles) {
-      particle.x += particle.speed * 0.016;
+      const windVelocity = this.windPhysics.currentSpeed || this.windPhysics.baseSpeed;
+      particle.x += particle.speed * 0.016 * (0.35 + windVelocity / 12);
       if (particle.x > 1320) {
         particle.x = -particle.length;
         particle.y = 110 + ((particle.phase * 211) % 480);
@@ -999,7 +1077,7 @@ export class Game {
     ctx.font = `700 ${11 * tower.scale}px Rajdhani, sans-serif`;
     ctx.textAlign = "center";
     ctx.fillText(
-      `TOWER ${this.selectedTower + 1}  ${tower.speed.toFixed(1)} RPM  ${tower.direction > 0 ? "CW" : "CCW"}`,
+      `TOWER ${this.selectedTower + 1}  ${tower.targetRPM?.toFixed(1) || "0.0"} RPM  ${tower.measuredSpeed?.toFixed(1) || "0.0"} m/s`,
       0,
       -96 * tower.scale
     );
