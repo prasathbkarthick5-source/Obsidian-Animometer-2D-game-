@@ -97,6 +97,19 @@ export class Game {
       conduitEfficiency: 0.68,
       conduitEnabled: true,
     };
+    this.challenge = {
+      active: true,
+      duration: 90,
+      remaining: 90,
+      charges: 8,
+      equilibrium: 0,
+      equilibriumRequired: 4,
+      score: 0,
+      bestScore: 0,
+      status: "CHALLENGE ACTIVE",
+      outcome: "running",
+      streak: 0,
+    };
     this.windConduits = [
       { from: 0, to: 1, efficiency: 0.72, seal: 0.96, phase: 0.2 },
       { from: 1, to: 2, efficiency: 0.76, seal: 0.98, phase: 1.7 },
@@ -239,6 +252,18 @@ export class Game {
   applyTowerAction(action) {
     const tower = this.anemometerTowers[this.selectedTower];
     if (!tower) return;
+    if (
+      this.challenge.active &&
+      this.challenge.outcome === "running" &&
+      this.challenge.charges <= 0
+    ) return;
+    if (
+      this.challenge.active &&
+      this.challenge.outcome === "running" &&
+      this.challenge.charges > 0
+    ) {
+      this.challenge.charges -= 1;
+    }
     if (action === "reverse") tower.direction *= -1;
     if (action === "component") tower.component = !tower.component;
   }
@@ -390,6 +415,99 @@ export class Game {
     }
   }
 
+  updateCalibrationChallenge(dt) {
+    const challenge = this.challenge;
+    if (!challenge.active || challenge.outcome !== "running") return;
+
+    challenge.remaining = Math.max(0, challenge.remaining - dt);
+    const balanced = this.anemometerTowers.every(
+      (tower) => tower.calibrationState === "balanced"
+    );
+
+    if (balanced) {
+      challenge.equilibrium += dt;
+      challenge.streak += dt;
+      challenge.score += Math.round(dt * 35 + challenge.charges * 2);
+      if (challenge.equilibrium >= challenge.equilibriumRequired) {
+        this.finishCalibrationChallenge(true);
+        return;
+      }
+    } else {
+      challenge.equilibrium = Math.max(0, challenge.equilibrium - dt * 0.35);
+      challenge.streak = 0;
+      challenge.score += dt * 4;
+    }
+
+    if (challenge.remaining <= 0) {
+      this.finishCalibrationChallenge(false, "COUNTDOWN EXPIRED");
+    } else if (challenge.charges <= 0 && !balanced) {
+      this.finishCalibrationChallenge(false, "NO ADJUSTMENT CHARGES");
+    }
+  }
+
+  calibrateSelectedTower() {
+    const challenge = this.challenge;
+    if (!challenge.active || challenge.outcome !== "running") return false;
+    if (challenge.charges <= 0) {
+      this.windPhysics.calibrationFeedback = "NO CALIBRATION CHARGES REMAIN";
+      this.windPhysics.feedbackTone = "warning";
+      return false;
+    }
+
+    const tower = this.anemometerTowers[this.selectedTower];
+    if (!tower || !tower.targetGauge) return false;
+    const actual = Math.max(0.1, tower.speed);
+    tower.manualGain = Math.max(
+      0.3,
+      Math.min(2.5, tower.manualGain * tower.targetGauge / actual)
+    );
+    challenge.charges -= 1;
+    challenge.equilibrium = Math.max(0, challenge.equilibrium - 0.18);
+    challenge.score = Math.max(0, challenge.score - 20);
+    this.windPhysics.calibrationFeedback =
+      `TOWER ${this.selectedTower + 1} CALIBRATION APPLIED // CHARGES ${challenge.charges}`;
+    this.windPhysics.feedbackTone = "drift";
+    return true;
+  }
+
+  finishCalibrationChallenge(success, reason = "") {
+    const challenge = this.challenge;
+    if (challenge.outcome !== "running") return;
+    challenge.outcome = success ? "success" : "failure";
+    challenge.active = false;
+
+    if (success) {
+      const timeBonus = Math.round(challenge.remaining * 25);
+      const chargeBonus = challenge.charges * 500;
+      const balanceBonus = Math.round(challenge.equilibriumRequired * 100);
+      challenge.score = Math.round(challenge.score + timeBonus + chargeBonus + balanceBonus);
+      challenge.status = "EQUILIBRIUM ACHIEVED";
+      document.getElementById("challengeEyebrow").textContent = "CALIBRATION SUCCESS";
+      document.getElementById("challengeTitle").textContent = "WIND SYSTEM BALANCED";
+    } else {
+      challenge.status = reason || "CALIBRATION FAILED";
+      document.getElementById("challengeEyebrow").textContent = "CALIBRATION FAILED";
+      document.getElementById("challengeTitle").textContent = reason || "SYSTEM OUT OF BALANCE";
+    }
+
+    challenge.bestScore = Math.max(challenge.bestScore, challenge.score);
+    document.getElementById("challengeMessage").textContent =
+      `Score ${challenge.score} // Time ${challenge.remaining.toFixed(1)}s // Charges ${challenge.charges}`;
+    document.getElementById("challengeOverlay").classList.remove("hidden");
+  }
+
+  resetCalibrationChallenge() {
+    this.challenge.remaining = this.challenge.duration;
+    this.challenge.charges = 8;
+    this.challenge.equilibrium = 0;
+    this.challenge.score = 0;
+    this.challenge.streak = 0;
+    this.challenge.status = "CHALLENGE ACTIVE";
+    this.challenge.outcome = "running";
+    this.challenge.active = true;
+    document.getElementById("challengeOverlay").classList.add("hidden");
+  }
+
   resize() {
     this.canvas.width = this.width;
     this.canvas.height = this.height;
@@ -397,6 +515,7 @@ export class Game {
 
   start() {
     document.getElementById("startOverlay").classList.add("hidden");
+    this.resetCalibrationChallenge();
     this.lastTime = performance.now();
     document.getElementById("pauseButton").textContent = "II";
     document.getElementById("pauseButton").setAttribute("aria-label", "Pause game");
@@ -409,6 +528,7 @@ export class Game {
     this.elapsed = 0;
     this.collected = 0;
     this.shards.forEach((shard) => { shard.collected = false; });
+    this.resetCalibrationChallenge();
     this.lastTime = performance.now();
     document.getElementById("pauseButton").textContent = "II";
     document.getElementById("pauseButton").setAttribute("aria-label", "Pause game");
@@ -442,6 +562,7 @@ export class Game {
     this.elapsed += dt;
     this.updateTowerControls(dt);
     this.updateWindPhysics(dt);
+    this.updateCalibrationChallenge(dt);
     this.player.update(this.input, dt);
     this.player.vy += 1800 * dt;
     Physics.resolvePlayer(this.player, this.platforms, dt);
@@ -641,6 +762,58 @@ export class Game {
     ctx.fillRect(this.width - 222, 91, 180 * Math.min(1, (wind.averageSpeed || 0) / 30), 8);
 
     this.drawCalibrationConsole(ctx);
+    this.drawChallengeHud(ctx);
+  }
+
+  drawChallengeHud(ctx) {
+    const challenge = this.challenge;
+    const x = this.width / 2 - 122;
+    const y = 22;
+    const width = 244;
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 11, 16, 0.92)";
+    ctx.fillRect(x, y, width, 78);
+    ctx.strokeStyle =
+      challenge.outcome === "success"
+        ? "#78d6a2"
+        : challenge.remaining <= 15
+          ? "#e16a58"
+          : "#b58a5b";
+    ctx.strokeRect(x + 0.5, y + 0.5, width - 1, 77);
+
+    ctx.fillStyle = "#b18a60";
+    ctx.font = "700 8px Rajdhani, sans-serif";
+    ctx.fillText("CALIBRATION CHALLENGE", x + 12, y + 15);
+    ctx.fillStyle = challenge.remaining <= 15 ? "#e16a58" : "#e8d2a8";
+    ctx.font = "700 18px Rajdhani, sans-serif";
+    ctx.fillText(`${challenge.remaining.toFixed(1)}s`, x + 12, y + 39);
+
+    ctx.fillStyle = "#d7ddd9";
+    ctx.textAlign = "right";
+    ctx.font = "700 12px Rajdhani, sans-serif";
+    ctx.fillText(`CHARGES ${challenge.charges}`, x + width - 12, y + 39);
+    ctx.textAlign = "left";
+
+    ctx.fillStyle = "#263b50";
+    ctx.fillRect(x + 12, y + 48, width - 24, 7);
+    ctx.fillStyle = "#78bdb0";
+    ctx.fillRect(
+      x + 12,
+      y + 48,
+      (width - 24) *
+        Math.min(1, challenge.equilibrium / challenge.equilibriumRequired),
+      7
+    );
+    ctx.fillStyle = "#9d886f";
+    ctx.font = "700 8px Rajdhani, sans-serif";
+    ctx.fillText(
+      `EQUILIBRIUM ${challenge.equilibrium.toFixed(1)} / ${challenge.equilibriumRequired}s`,
+      x + 12,
+      y + 68
+    );
+    ctx.textAlign = "right";
+    ctx.fillText(`SCORE ${challenge.score}`, x + width - 12, y + 68);
+    ctx.restore();
   }
 
   drawCalibrationConsole(ctx) {

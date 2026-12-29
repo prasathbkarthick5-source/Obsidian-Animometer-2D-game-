@@ -63,18 +63,18 @@ document.getElementById("targetSpeedRange").addEventListener("input", (event) =>
 });
 
 document.getElementById("calibrateTowerButton").addEventListener("click", () => {
-  const tower = game.anemometerTowers[game.selectedTower];
-  if (!tower || !tower.targetGauge) return;
-  const actual = Math.max(0.1, tower.speed);
-  tower.manualGain = Math.max(0.3, Math.min(2.5, tower.manualGain * tower.targetGauge / actual));
-  game.windPhysics.calibrationFeedback = `TOWER ${game.selectedTower + 1} CALIBRATION APPLIED`;
-  game.windPhysics.feedbackTone = "drift";
+  game.calibrateSelectedTower();
 });
 
 document.getElementById("conduitToggleButton").addEventListener("click", (event) => {
   game.windPhysics.conduitEnabled = !game.windPhysics.conduitEnabled;
   event.target.classList.toggle("active", game.windPhysics.conduitEnabled);
   event.target.textContent = game.windPhysics.conduitEnabled ? "FLOW" : "OFF";
+});
+
+document.getElementById("challengeRestartButton").addEventListener("click", () => {
+  game.resetCalibrationChallenge();
+  game.restart();
 });
 
 window.addEventListener("keydown", (event) => {
