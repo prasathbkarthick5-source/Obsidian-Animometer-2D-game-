@@ -8,7 +8,9 @@ export class Input {
   bindKeyboard() {
     window.addEventListener("keydown", (event) => {
       const code = event.code;
-      if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space", "KeyA", "KeyD", "KeyW"].includes(code)) {
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space", "KeyA", "KeyD", "KeyW",
+        "KeyQ", "KeyE", "KeyJ", "KeyL", "KeyI", "KeyK", "KeyZ", "KeyX", "KeyN", "KeyC",
+        "Digit1", "Digit2", "Digit3"].includes(code)) {
         event.preventDefault();
       }
       if (!this.keys.has(code)) this.justPressed.add(code);

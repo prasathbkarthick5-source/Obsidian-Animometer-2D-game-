@@ -21,6 +21,17 @@
 
       <section class="canvas-wrap" aria-label="Obsidian Anemometer game">
         <canvas id="gameCanvas" width="1280" height="720"></canvas>
+        <div id="towerControls" class="tower-controls" aria-label="Anemometer controls">
+          <span class="tower-control-title">ROTOR CONSOLE</span>
+          <div class="tower-selectors">
+            <button type="button" data-tower="0">01</button>
+            <button type="button" data-tower="1">02</button>
+            <button type="button" data-tower="2">03</button>
+          </div>
+          <button type="button" data-tower-action="reverse" title="Reverse rotor">REV</button>
+          <button type="button" data-tower-action="component" title="Toggle rotor component">CUP</button>
+          <small>Q/E Angle · J/L Position · I/K Mast · Z/X Speed</small>
+        </div>
 
         <div id="mainMenu" class="main-menu" aria-label="Main menu">
           <div class="menu-atmosphere" aria-hidden="true">

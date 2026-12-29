@@ -56,10 +56,13 @@ export class Game {
       { x: 1092, y: 370, scale: 0.78, color: "#a85cff" },
     ];
     this.anemometerTowers = [
-      { x: 180, y: 470, scale: 0.82, speed: 0.92, phase: 0.4 },
-      { x: 654, y: 370, scale: 1.02, speed: 1.34, phase: 2.1 },
-      { x: 1118, y: 468, scale: 0.76, speed: 1.08, phase: 4.2 },
+      { x: 180, y: 470, scale: 0.82, speed: 0.92, phase: 0.4, angle: 0, direction: 1, mastOffset: 0, component: true },
+      { x: 654, y: 370, scale: 1.02, speed: 1.34, phase: 2.1, angle: 0.35, direction: 1, mastOffset: 0, component: true },
+      { x: 1118, y: 468, scale: 0.76, speed: 1.08, phase: 4.2, angle: -0.25, direction: -1, mastOffset: 0, component: true },
     ];
+    this.selectedTower = 0;
+    this.dragMode = null;
+    this.dragPointerId = null;
     this.volcanicAsh = Array.from({ length: 110 }, (_, i) => ({
       x: (i * 137 + 71) % 1280,
       y: (i * 83 + 31) % 720,
@@ -105,6 +108,117 @@ export class Game {
     bind("touchLeft", "ArrowLeft");
     bind("touchRight", "ArrowRight");
     bind("touchJump", "Space");
+    this.bindTowerControls();
+  }
+
+  bindTowerControls() {
+    this.canvas.addEventListener("pointerdown", (event) => {
+      if (this.state !== "running") return;
+      const point = this.canvasPoint(event);
+      let hitIndex = -1;
+      let hitDistance = Infinity;
+
+      this.anemometerTowers.forEach((tower, index) => {
+        const dx = point.x - tower.x;
+        const dy = point.y - (tower.y - 208 * tower.scale);
+        const distance = Math.hypot(dx, dy);
+        if (distance < 74 * tower.scale && distance < hitDistance) {
+          hitIndex = index;
+          hitDistance = distance;
+        }
+      });
+
+      if (hitIndex >= 0) {
+        this.selectedTower = hitIndex;
+        this.dragPointerId = event.pointerId;
+        this.dragMode = hitDistance < 58 * this.anemometerTowers[hitIndex].scale ? "rotor" : "mast";
+        this.canvas.setPointerCapture?.(event.pointerId);
+        event.preventEvent?.();
+        this.dragTower(point);
+      } else {
+        let nearestIndex = 0;
+        let nearestDistance = Infinity;
+        this.anemometerTowers.forEach((tower, index) => {
+          const distance = Math.abs(point.x - tower.x) + Math.abs(point.y - tower.y);
+          if (distance < nearestDistance) {
+            nearestIndex = index;
+            nearestDistance = distance;
+          }
+        });
+        this.selectedTower = nearestIndex;
+      }
+    });
+
+    this.canvas.addEventListener("pointermove", (event) => {
+      if (this.dragPointerId !== event.pointerId) {
+        this.canvas.style.cursor = "default";
+        return;
+      }
+      this.dragTower(this.canvasPoint(event));
+    });
+
+    const release = (event) => {
+      if (this.dragPointerId === event.pointerId) {
+        this.dragPointerId = null;
+        this.dragMode = null;
+      }
+    };
+    this.canvas.addEventListener("pointerup", release);
+    this.canvas.addEventListener("pointercancel", release);
+    document.querySelectorAll("[data-tower]").forEach((button) => {
+      button.addEventListener("click", () => {
+        this.selectedTower = Number(button.dataset.tower);
+      });
+    });
+    document.querySelectorAll("[data-tower-action]").forEach((button) => {
+      button.addEventListener("click", () => this.applyTowerAction(button.dataset.towerAction));
+    });
+  }
+
+  canvasPoint(event) {
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - rect.left) * (this.width / rect.width),
+      y: (event.clientY - rect.top) * (this.height / rect.height),
+    };
+  }
+
+  dragTower(point) {
+    const tower = this.anemometerTowers[this.selectedTower];
+    if (!tower) return;
+
+    if (this.dragMode === "mast") {
+      tower.x = Math.max(70, Math.min(1210, point.x));
+      tower.y = Math.max(300, Math.min(650, point.y + 208 * tower.scale));
+    } else if (this.dragMode === "rotor") {
+      tower.angle = Math.atan2(point.y - (tower.y - 208 * tower.scale), point.x - tower.x);
+    }
+  }
+
+  updateTowerControls(dt) {
+    if (this.input.consume("Digit1")) this.selectedTower = 0;
+    if (this.input.consume("Digit2")) this.selectedTower = 1;
+    if (this.input.consume("Digit3")) this.selectedTower = 2;
+    if (this.input.consume("KeyN")) this.applyTowerAction("reverse");
+    if (this.input.consume("KeyC")) this.applyTowerAction("component");
+
+    const tower = this.anemometerTowers[this.selectedTower];
+    if (!tower) return;
+    if (this.input.isDown("KeyQ")) tower.angle -= 1.25 * dt;
+    if (this.input.isDown("KeyE")) tower.angle += 1.25 * dt;
+    if (this.input.isDown("KeyJ")) tower.x = Math.max(70, tower.x - 150 * dt);
+    if (this.input.isDown("KeyL")) tower.x = Math.min(1210, tower.x + 150 * dt);
+    if (this.input.isDown("KeyI")) tower.y = Math.max(300, tower.y - 120 * dt);
+    if (this.input.isDown("KeyK")) tower.y = Math.min(650, tower.y + 120 * dt);
+    if (this.input.isDown("KeyZ")) tower.speed = Math.max(0.2, tower.speed - 1.1 * dt);
+    if (this.input.isDown("KeyX")) tower.speed = Math.min(4.5, tower.speed + 1.1 * dt);
+  }
+
+  applyTowerAction(action) {
+    const tower = this.anemometerTowers[this.selectedTower];
+    if (!tower) return;
+    if (action === "reverse") tower.direction *= -1;
+    if (action === "component") tower.component = !tower.component;
   }
 
   resize() {
@@ -157,6 +271,7 @@ export class Game {
 
   update(dt) {
     this.elapsed += dt;
+    this.updateTowerControls(dt);
     this.player.update(this.input, dt);
     this.player.vy += 1800 * dt;
     Physics.resolvePlayer(this.player, this.platforms, dt);
@@ -200,6 +315,7 @@ export class Game {
     this.drawObsidianBackdrops(ctx);
     this.drawSteamPipes(ctx);
     this.anemometerTowers.forEach((tower) => this.drawAnemometerTower(ctx, tower));
+    this.drawTowerSelection(ctx);
     this.drawFog(ctx);
     this.crystals.forEach((crystal) => this.drawCrystal(ctx, crystal));
     this.drawBeacon(ctx);
@@ -656,7 +772,7 @@ export class Game {
     ctx.strokeStyle = "#edc36f";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    const needleAngle = -1.25 + Math.sin(this.elapsed * 0.8 + tower.phase) * 0.9;
+    const needleAngle = tower.angle - 1.25 + Math.sin(this.elapsed * 0.8 + tower.phase) * 0.18;
     ctx.moveTo(0, -84);
     ctx.lineTo(Math.cos(needleAngle) * 13, -84 + Math.sin(needleAngle) * 13);
     ctx.stroke();
@@ -681,39 +797,41 @@ export class Game {
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    const cupRotation = this.elapsed * tower.speed + tower.phase;
-    ctx.save();
-    ctx.translate(0, -208);
-    ctx.rotate(cupRotation);
-
-    ctx.strokeStyle = "#c89555";
-    ctx.lineWidth = 5;
-    for (let i = 0; i < 4; i++) {
+    if (tower.component) {
+      const cupRotation = this.elapsed * tower.speed * tower.direction + tower.phase + tower.angle;
       ctx.save();
-      ctx.rotate(i * Math.PI / 2);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(0, -42);
-      ctx.stroke();
+      ctx.translate(0, -208);
+      ctx.rotate(cupRotation);
 
-      ctx.fillStyle = "#d1a15e";
+      ctx.strokeStyle = "#c89555";
+      ctx.lineWidth = 5;
+      for (let i = 0; i < 4; i++) {
+        ctx.save();
+        ctx.rotate(i * Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -42);
+        ctx.stroke();
+
+        ctx.fillStyle = "#d1a15e";
+        ctx.beginPath();
+        ctx.ellipse(-8, -45, 13, 9, -0.48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#62401f";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.fillStyle = "#e1bd78";
       ctx.beginPath();
-      ctx.ellipse(-8, -45, 13, 9, -0.48, 0, Math.PI * 2);
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#62401f";
-      ctx.lineWidth = 2;
-      ctx.stroke();
       ctx.restore();
     }
 
-    ctx.fillStyle = "#e1bd78";
-    ctx.beginPath();
-    ctx.arc(0, 0, 9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    this.drawMechanicalGear(ctx, -31, -34, 15, this.elapsed * 0.7 + tower.phase);
-    this.drawMechanicalGear(ctx, 31, -34, 12, -this.elapsed * 0.9 + tower.phase);
+    this.drawMechanicalGear(ctx, -31, -34, 15, this.elapsed * 0.7 * tower.direction + tower.phase);
+    this.drawMechanicalGear(ctx, 31, -34, 12, -this.elapsed * 0.9 * tower.direction + tower.phase);
 
     ctx.strokeStyle = "#8e5b35";
     ctx.lineWidth = 4;
@@ -855,6 +973,37 @@ export class Game {
       );
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  drawTowerSelection(ctx) {
+    const tower = this.anemometerTowers[this.selectedTower];
+    if (!tower) return;
+    ctx.save();
+    ctx.translate(tower.x, tower.y - 208 * tower.scale);
+    ctx.strokeStyle = "rgba(244, 193, 112, 0.72)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 7]);
+    ctx.rotate(this.elapsed * 0.16);
+    ctx.beginPath();
+    ctx.arc(0, 0, 70 * tower.scale, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.rotate(-this.elapsed * 0.16);
+    ctx.fillStyle = "rgba(15, 17, 23, 0.88)";
+    ctx.strokeStyle = "#a7794b";
+    ctx.fillRect(-78 * tower.scale, -118 * tower.scale, 156 * tower.scale, 34 * tower.scale);
+    ctx.strokeRect(-78 * tower.scale, -118 * tower.scale, 156 * tower.scale, 34 * tower.scale);
+    ctx.fillStyle = "#e9c98a";
+    ctx.font = `700 ${11 * tower.scale}px Rajdhani, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillText(
+      `TOWER ${this.selectedTower + 1}  ${tower.speed.toFixed(1)} RPM  ${tower.direction > 0 ? "CW" : "CCW"}`,
+      0,
+      -96 * tower.scale
+    );
+    ctx.textAlign = "start";
     ctx.restore();
   }
 
