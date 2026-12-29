@@ -94,7 +94,13 @@ export class Game {
       calibrationStatus: "CALIBRATION REQUIRED",
       calibrationFeedback: "ADJUST TOWER OUTPUT",
       feedbackTone: "warning",
+      conduitEfficiency: 0.68,
+      conduitEnabled: true,
     };
+    this.windConduits = [
+      { from: 0, to: 1, efficiency: 0.72, seal: 0.96, phase: 0.2 },
+      { from: 1, to: 2, efficiency: 0.76, seal: 0.98, phase: 1.7 },
+    ];
     this.bindTouch();
     this.lastTime = performance.now();
     requestAnimationFrame((time) => this.loop(time));
@@ -246,6 +252,9 @@ export class Game {
         0.06 * Math.sin(this.elapsed * 1.73 + wind.turbulencePhase));
     wind.currentSpeed = Math.max(0, gust);
 
+    const windX = Math.cos(wind.direction);
+    const windY = Math.sin(wind.direction);
+
     this.anemometerTowers.forEach((tower) => {
       const rotorY = tower.y - 208 * tower.scale;
       const heightMeters = Math.max(2, (720 - rotorY) / 38);
@@ -271,8 +280,66 @@ export class Game {
       tower.exposure = exposure;
       tower.positionFactor = positionFactor;
       tower.targetRPM = targetRPM * tower.manualGain;
+      tower.conduitBonus = 0;
+      tower.conduitLoss = 0;
+      tower.effectiveSpeed = effectiveSpeed;
       tower.speed += (tower.targetRPM - tower.speed) * Math.min(1, dt * 3.2);
     });
+
+    if (wind.conduitEnabled) {
+      for (let pass = 0; pass < 3; pass++) {
+        this.windConduits.forEach((conduit) => {
+          const upstream = this.anemometerTowers[conduit.from];
+          const downstream = this.anemometerTowers[conduit.to];
+          if (!upstream || !downstream) return;
+
+          const dx = downstream.x - upstream.x;
+          const dy = (downstream.y - 208 * downstream.scale) -
+            (upstream.y - 208 * upstream.scale);
+          const distance = Math.max(1, Math.hypot(dx, dy));
+          const pathAlignment = (dx / distance) * windX + (dy / distance) * windY;
+          const reverse = pathAlignment < 0;
+          const sourceIndex = reverse ? conduit.to : conduit.from;
+          const targetIndex = reverse ? conduit.from : conduit.to;
+          const source = this.anemometerTowers[sourceIndex];
+          const target = this.anemometerTowers[targetIndex];
+
+          const flowAlignment = Math.max(0, Math.abs(pathAlignment));
+          if (flowAlignment < 0.12) {
+            source.conduitFlow = 0;
+            target.conduitFlow = 0;
+            return;
+          }
+
+          const normalizedDistance = Math.min(1, distance / 650);
+          const distanceLoss = 1 - normalizedDistance * 0.38;
+          const sealLoss = Math.max(0.35, conduit.seal);
+          const transfer =
+            source.effectiveSpeed *
+            Math.min(conduit.efficiency, wind.conduitEfficiency) *
+            sealLoss *
+            distanceLoss *
+            flowAlignment *
+            target.alignment;
+
+          source.conduitLoss = transfer * 0.14;
+          target.conduitBonus = transfer * 0.72;
+          target.conduitFlow = transfer;
+          source.conduitFlow = transfer;
+
+          target.effectiveSpeed = target.effectiveSpeed + target.conduitBonus;
+          source.effectiveSpeed = Math.max(0, source.effectiveSpeed - source.conduitLoss);
+        });
+
+        this.anemometerTowers.forEach((tower) => {
+          tower.measuredSpeed = tower.effectiveSpeed;
+          tower.tipSpeed = tower.measuredSpeed * wind.cupSlipRatio;
+          tower.targetRPM =
+            ((tower.tipSpeed / wind.cupRadiusMeters) * 60 / (Math.PI * 2)) *
+            tower.manualGain;
+        });
+      }
+    }
 
     wind.averageSpeed =
       this.anemometerTowers.reduce((sum, tower) => sum + tower.measuredSpeed, 0) /
@@ -417,6 +484,7 @@ export class Game {
     this.drawLavaRiver(ctx);
     this.drawObsidianBackdrops(ctx);
     this.drawSteamPipes(ctx);
+    this.drawWindConduits(ctx);
     this.anemometerTowers.forEach((tower) => this.drawAnemometerTower(ctx, tower));
     this.drawTowerSelection(ctx);
     this.drawFog(ctx);
@@ -894,6 +962,110 @@ export class Game {
     ctx.restore();
   }
 
+  drawWindConduits(ctx) {
+    if (!this.windPhysics.conduitEnabled) return;
+    const wind = this.windPhysics;
+    const windX = Math.cos(wind.direction);
+    const windY = Math.sin(wind.direction);
+
+    ctx.save();
+    ctx.lineCap = "round";
+    this.windConduits.forEach((conduit, index) => {
+      const source = this.anemometerTowers[conduit.from];
+      const target = this.anemometerTowers[conduit.to];
+      if (!source || !target) return;
+
+      const sx = source.x;
+      const sy = source.y - 208 * source.scale;
+      const tx = target.x;
+      const ty = target.y - 208 * target.scale;
+      const dx = tx - sx;
+      const dy = ty - sy;
+      const distance = Math.max(1, Math.hypot(dx, dy));
+      const pathAlignment = (dx / distance) * windX + (dy / distance) * windY;
+      const reverse = pathAlignment < 0;
+      const start = reverse ? target : source;
+      const end = reverse ? source : target;
+      const startX = reverse ? tx : sx;
+      const startY = reverse ? ty : sy;
+      const endX = reverse ? sx : tx;
+      const endY = reverse ? sy : ty;
+      const flow = reverse ? target.conduitFlow || 0 : source.conduitFlow || 0;
+      const active = flow > 0.2;
+
+      ctx.strokeStyle = "rgba(5, 8, 12, 0.96)";
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.bezierCurveTo(
+        startX + (endX - startX) * 0.25,
+        startY - 58,
+        startX + (endX - startX) * 0.75,
+        endY - 58,
+        endX,
+        endY
+      );
+      ctx.stroke();
+
+      ctx.strokeStyle = active ? "#77a7a8" : "#3d5559";
+      ctx.lineWidth = 11;
+      ctx.stroke();
+
+      ctx.strokeStyle = "#d0b47f";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(240, 200, 125, 0.45)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([8, 10]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (active) {
+        ctx.strokeStyle = "#7de1df";
+        ctx.shadowColor = "#57c7c8";
+        ctx.shadowBlur = 8;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < 5; i++) {
+          const p = ((this.elapsed * (0.12 + conduit.efficiency * 0.08) +
+            index * 0.19 + i * 0.19) % 1);
+          const inv = 1 - p;
+          const c1x = startX + (endX - startX) * 0.25;
+          const c1y = startY - 58;
+          const c2x = startX + (endX - startX) * 0.75;
+          const c2y = endY - 58;
+          const px =
+            inv * inv * inv * startX +
+            3 * inv * inv * p * c1x +
+            3 * inv * p * p * c2x +
+            p * p * p * endX;
+          const py =
+            inv * inv * inv * startY +
+            3 * inv * inv * p * c1y +
+            3 * inv * p * p * c2y +
+            p * p * p * endY;
+          ctx.moveTo(px - 4, py);
+          ctx.lineTo(px + 4, py);
+        }
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+
+      const midX = (startX + endX) / 2;
+      const midY = (startY + endY) / 2 - 58;
+      ctx.fillStyle = active ? "#78d1cc" : "#596466";
+      ctx.beginPath();
+      ctx.arc(midX, midY, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1b2024";
+      ctx.beginPath();
+      ctx.arc(midX, midY, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
   drawAnemometerTower(ctx, tower) {
     ctx.save();
     ctx.translate(tower.x, tower.y);
@@ -1220,7 +1392,7 @@ export class Game {
     ctx.font = `700 ${11 * tower.scale}px Rajdhani, sans-serif`;
     ctx.textAlign = "center";
     ctx.fillText(
-      `TOWER ${this.selectedTower + 1}  ${tower.targetRPM?.toFixed(1) || "0.0"} RPM  ${tower.measuredSpeed?.toFixed(1) || "0.0"} m/s`,
+      `TOWER ${this.selectedTower + 1}  ${(tower.conduitBonus || 0).toFixed(1)} BONUS  ${tower.measuredSpeed?.toFixed(1) || "0.0"} m/s`,
       0,
       -96 * tower.scale
     );

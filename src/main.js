@@ -71,6 +71,12 @@ document.getElementById("calibrateTowerButton").addEventListener("click", () => 
   game.windPhysics.feedbackTone = "drift";
 });
 
+document.getElementById("conduitToggleButton").addEventListener("click", (event) => {
+  game.windPhysics.conduitEnabled = !game.windPhysics.conduitEnabled;
+  event.target.classList.toggle("active", game.windPhysics.conduitEnabled);
+  event.target.textContent = game.windPhysics.conduitEnabled ? "FLOW" : "OFF";
+});
+
 window.addEventListener("keydown", (event) => {
   if (event.code === "Escape" || event.code === "KeyP") {
     if (!event.repeat) {

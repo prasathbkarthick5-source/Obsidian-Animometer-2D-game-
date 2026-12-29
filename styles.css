@@ -723,6 +723,12 @@ kbd {
   outline: none;
 }
 
+.tower-controls button.active {
+  border-color: #78bdb0;
+  color: #9de2d3;
+  box-shadow: 0 0 10px rgba(84, 186, 177, 0.16);
+}
+
 .tower-controls small {
   grid-column: 1 / -1;
   color: #7f898e;
