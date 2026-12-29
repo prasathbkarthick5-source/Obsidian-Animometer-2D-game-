@@ -55,6 +55,11 @@ export class Game {
       { x: 834, y: 646, scale: 1.1, color: "#72f4e7" },
       { x: 1092, y: 370, scale: 0.78, color: "#a85cff" },
     ];
+    this.anemometerTowers = [
+      { x: 180, y: 470, scale: 0.82, speed: 0.92, phase: 0.4 },
+      { x: 654, y: 370, scale: 1.02, speed: 1.34, phase: 2.1 },
+      { x: 1118, y: 468, scale: 0.76, speed: 1.08, phase: 4.2 },
+    ];
     this.bindTouch();
     this.lastTime = performance.now();
     requestAnimationFrame((time) => this.loop(time));
@@ -171,6 +176,8 @@ export class Game {
     this.drawQuarrySky(ctx);
     this.drawLavaRiver(ctx);
     this.drawObsidianBackdrops(ctx);
+    this.drawSteamPipes(ctx);
+    this.anemometerTowers.forEach((tower) => this.drawAnemometerTower(ctx, tower));
     this.drawFog(ctx);
     this.crystals.forEach((crystal) => this.drawCrystal(ctx, crystal));
     this.drawBeacon(ctx);
@@ -456,6 +463,250 @@ export class Game {
     ctx.beginPath();
     ctx.moveTo(0, -38); ctx.lineTo(3, 18); ctx.lineTo(-12, 20);
     ctx.lineTo(-18, -8); ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawSteamPipes(ctx) {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    ctx.strokeStyle = "#090a0d";
+    ctx.lineWidth = 15;
+    ctx.beginPath();
+    ctx.moveTo(128, 448);
+    ctx.bezierCurveTo(230, 448, 300, 418, 390, 448);
+    ctx.lineTo(390, 520);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#5a3422";
+    ctx.lineWidth = 11;
+    ctx.stroke();
+
+    ctx.strokeStyle = "#b47b43";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(255, 210, 132, 0.42)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(128, 445);
+    ctx.bezierCurveTo(230, 445, 300, 415, 390, 445);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#090a0d";
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.moveTo(654, 348);
+    ctx.bezierCurveTo(790, 348, 820, 440, 1035, 440);
+    ctx.lineTo(1118, 440);
+    ctx.stroke();
+    ctx.strokeStyle = "#7a4d2e";
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.strokeStyle = "#ca9660";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    for (const point of [[128, 448], [390, 448], [654, 348], [1035, 440], [1118, 440]]) {
+      ctx.fillStyle = "#8f5c34";
+      ctx.beginPath();
+      ctx.arc(point[0], point[1], 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#d7a66d";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawAnemometerTower(ctx, tower) {
+    ctx.save();
+    ctx.translate(tower.x, tower.y);
+    ctx.scale(tower.scale, tower.scale);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    ctx.fillStyle = "#090a0d";
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 82, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const brass = ctx.createLinearGradient(-48, -220, 48, 30);
+    brass.addColorStop(0, "#e6bc72");
+    brass.addColorStop(0.22, "#7b4a29");
+    brass.addColorStop(0.48, "#dba65a");
+    brass.addColorStop(0.72, "#50301f");
+    brass.addColorStop(1, "#c79150");
+
+    ctx.fillStyle = brass;
+    ctx.beginPath();
+    ctx.moveTo(-58, 0);
+    ctx.lineTo(-42, -25);
+    ctx.lineTo(42, -25);
+    ctx.lineTo(58, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#321e15";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    ctx.strokeStyle = brass;
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.moveTo(-42, -20);
+    ctx.lineTo(-25, -156);
+    ctx.moveTo(42, -20);
+    ctx.lineTo(25, -156);
+    ctx.moveTo(-28, -82);
+    ctx.lineTo(28, -82);
+    ctx.moveTo(-32, -118);
+    ctx.lineTo(32, -118);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#412819";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-42, -18);
+    ctx.lineTo(-25, -156);
+    ctx.moveTo(42, -18);
+    ctx.lineTo(25, -156);
+    ctx.stroke();
+
+    ctx.fillStyle = "#161920";
+    ctx.fillRect(-38, -150, 76, 24);
+    ctx.fillStyle = "#8a5a37";
+    ctx.fillRect(-34, -146, 68, 16);
+    ctx.fillStyle = "#e9cf98";
+    ctx.fillRect(-30, -142, 60, 8);
+
+    ctx.fillStyle = "#101219";
+    ctx.beginPath();
+    ctx.roundRect(-30, -112, 60, 56, 6);
+    ctx.fill();
+    ctx.strokeStyle = "#a66f43";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    ctx.fillStyle = "#d3ac68";
+    ctx.beginPath();
+    ctx.arc(0, -84, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#513421";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = "#1b1a1a";
+    ctx.beginPath();
+    ctx.arc(0, -84, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#d8b66f";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = 0; i <= 6; i++) {
+      const a = -Math.PI * 0.75 + i * (Math.PI * 1.5 / 6);
+      ctx.moveTo(Math.cos(a) * 12, -84 + Math.sin(a) * 12);
+      ctx.lineTo(Math.cos(a) * 16, -84 + Math.sin(a) * 16);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = "#edc36f";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    const needleAngle = -1.25 + Math.sin(this.elapsed * 0.8 + tower.phase) * 0.9;
+    ctx.moveTo(0, -84);
+    ctx.lineTo(Math.cos(needleAngle) * 13, -84 + Math.sin(needleAngle) * 13);
+    ctx.stroke();
+
+    ctx.fillStyle = "#17181e";
+    ctx.beginPath();
+    ctx.arc(0, -84, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#b57945";
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(0, -150);
+    ctx.lineTo(0, -202);
+    ctx.stroke();
+
+    ctx.fillStyle = brass;
+    ctx.beginPath();
+    ctx.arc(0, -208, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#4a2e1d";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    const cupRotation = this.elapsed * tower.speed + tower.phase;
+    ctx.save();
+    ctx.translate(0, -208);
+    ctx.rotate(cupRotation);
+
+    ctx.strokeStyle = "#c89555";
+    ctx.lineWidth = 5;
+    for (let i = 0; i < 4; i++) {
+      ctx.save();
+      ctx.rotate(i * Math.PI / 2);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -42);
+      ctx.stroke();
+
+      ctx.fillStyle = "#d1a15e";
+      ctx.beginPath();
+      ctx.ellipse(-8, -45, 13, 9, -0.48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#62401f";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.fillStyle = "#e1bd78";
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    this.drawMechanicalGear(ctx, -31, -34, 15, this.elapsed * 0.7 + tower.phase);
+    this.drawMechanicalGear(ctx, 31, -34, 12, -this.elapsed * 0.9 + tower.phase);
+
+    ctx.strokeStyle = "#8e5b35";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-58, -12);
+    ctx.bezierCurveTo(-70, -36, -68, -50, -52, -62);
+    ctx.moveTo(58, -12);
+    ctx.bezierCurveTo(70, -36, 68, -50, 52, -62);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  drawMechanicalGear(ctx, x, y, radius, rotation) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotation);
+    ctx.fillStyle = "#9a6338";
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const angle = i * Math.PI / 8;
+      const r = i % 2 === 0 ? radius + 4 : radius;
+      const px = Math.cos(angle) * r;
+      const py = Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#d1a15e";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#17181d";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.38, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
