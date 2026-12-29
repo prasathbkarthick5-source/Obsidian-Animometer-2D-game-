@@ -117,6 +117,7 @@ export class Game {
     ];
     this.glassHazards = [];
     this.glassParticles = [];
+    this.obsidianPlanes = [];
     this.setLevel("level1");
     this.bindTouch();
     this.lastTime = performance.now();
@@ -551,6 +552,7 @@ export class Game {
     if (levelId !== "level5") {
       this.glassHazards = [];
       this.glassParticles = [];
+      this.obsidianPlanes = [];
     }
     if (levelId === "level1") {
       this.windPhysics.driftEnabled = false;
@@ -650,6 +652,18 @@ export class Game {
         { x: 965, y: 560, baseX: 965, width: 36, height: 46, speed: 118, phase: 4.4 },
       ];
       this.glassParticles = [];
+      this.obsidianPlanes = [
+        { x: 310, y: 440, width: 180, height: 18, angle: -0.48, phase: 0.2, period: 6.2, linkedTower: 0,
+          safePosition: { x: 170, y: 500, angle: -0.95, manualGain: 1 } },
+        { x: 545, y: 350, width: 150, height: 16, angle: 0.58, phase: 1.7, period: 5.8, linkedTower: 1,
+          safePosition: { x: 430, y: 360, angle: 0.42, manualGain: 1 } },
+        { x: 710, y: 310, width: 170, height: 18, angle: -0.62, phase: 3.1, period: 6.6, linkedTower: 2,
+          safePosition: { x: 640, y: 280, angle: 1.48, manualGain: 1 } },
+        { x: 900, y: 470, width: 155, height: 16, angle: 0.46, phase: 4.2, period: 5.6, linkedTower: 3,
+          safePosition: { x: 850, y: 390, angle: -2.18, manualGain: 1 } },
+        { x: 1080, y: 550, width: 190, height: 18, angle: -0.36, phase: 5.1, period: 6.4, linkedTower: 4,
+          safePosition: { x: 1110, y: 510, angle: 2.72, manualGain: 1 } },
+      ];
       this.fogBands = [
         { y: 560, width: 820, speed: 12, phase: 0.2 },
         { y: 610, width: 920, speed: -9, phase: 2.1 },
@@ -679,6 +693,9 @@ export class Game {
     this.elapsed = 0;
     this.collected = 0;
     this.shards.forEach((shard) => { shard.collected = false; });
+    this.obsidianPlanes.forEach((plane) => {
+      plane.triggered = false;
+    });
     this.resetCalibrationChallenge();
     this.lastTime = performance.now();
     document.getElementById("pauseButton").textContent = "II";
@@ -718,6 +735,7 @@ export class Game {
     this.player.vy += 1800 * dt;
     Physics.resolvePlayer(this.player, this.platforms, dt);
     this.updateGlassHazards(dt);
+    this.updateObsidianPlanes(dt);
 
     for (const shard of this.shards) {
       if (shard.collected) continue;
@@ -762,6 +780,7 @@ export class Game {
     this.anemometerTowers.forEach((tower) => this.drawAnemometerTower(ctx, tower));
     this.drawTowerSelection(ctx);
     this.drawFog(ctx);
+    this.drawObsidianPlanes(ctx);
     this.drawGlassHazards(ctx);
     this.crystals.forEach((crystal) => this.drawCrystal(ctx, crystal));
     this.drawBeacon(ctx);
@@ -1185,6 +1204,118 @@ export class Game {
     ctx.restore();
   }
 
+  updateObsidianPlanes(dt) {
+    if (this.levelId !== "level5") return;
+
+    this.obsidianPlanes.forEach((plane) => {
+      const cycleTime = (this.elapsed + plane.phase) % plane.period;
+      const warning = cycleTime >= plane.period - 2.0 && cycleTime < plane.period - 0.75;
+      const active = cycleTime < 1.15;
+      plane.warning = warning;
+      plane.active = active;
+
+      if (!active) {
+        plane.triggered = false;
+        return;
+      }
+
+      if (!plane.triggered && this.playerIntersectsObsidianPlane(plane)) {
+        plane.triggered = true;
+        this.shatterObsidianPlane(plane);
+
+        const tower = this.anemometerTowers[plane.linkedTower];
+        if (tower) {
+          tower.x = plane.safePosition.x;
+          tower.y = plane.safePosition.y;
+          tower.angle = plane.safePosition.angle;
+          tower.manualGain = plane.safePosition.manualGain;
+          tower.repositionFlash = 1;
+        }
+        this.player.reset();
+      }
+    });
+
+    this.anemometerTowers.forEach((tower) => {
+      if (tower.repositionFlash !== undefined) {
+        tower.repositionFlash = Math.max(0, (tower.repositionFlash || 0) - dt * 1.8);
+      }
+    });
+  }
+
+  playerIntersectsObsidianPlane(plane) {
+    const centerX = plane.x;
+    const centerY = plane.y;
+    const cos = Math.cos(plane.angle);
+    const sin = Math.sin(plane.angle);
+    const planePolygon = [
+      { x: -plane.width / 2, y: -plane.height / 2 },
+      { x: plane.width / 2, y: -plane.height / 2 },
+      { x: plane.width / 2, y: plane.height / 2 },
+      { x: -plane.width / 2, y: plane.height / 2 },
+    ].map((point) => ({
+      x: centerX + point.x * cos - point.y * sin,
+      y: centerY + point.x * sin + point.y * cos,
+    }));
+    const playerPolygon = [
+      { x: this.player.x, y: this.player.y },
+      { x: this.player.x + this.player.width, y: this.player.y },
+      { x: this.player.x + this.player.width, y: this.player.y + this.player.height },
+      { x: this.player.x, y: this.player.y + this.player.height },
+    ];
+    return this.polygonsIntersect(planePolygon, playerPolygon);
+  }
+
+  polygonsIntersect(polygonA, polygonB) {
+    const polygons = [polygonA, polygonB];
+    for (const polygon of polygons) {
+      for (let i = 0; i < polygon.length; i++) {
+        const current = polygon[i];
+        const next = polygon[(i + 1) % polygon.length];
+        const edgeX = next.x - current.x;
+        const edgeY = next.y - current.y;
+        const axisX = -edgeY;
+        const axisY = edgeX;
+        const length = Math.hypot(axisX, axisY) || 1;
+        const normalizedX = axisX / length;
+        const normalizedY = axisY / length;
+
+        let minA = Infinity;
+        let maxA = -Infinity;
+        let minB = Infinity;
+        let maxB = -Infinity;
+        polygonA.forEach((point) => {
+          const projection = point.x * normalizedX + point.y * normalizedY;
+          minA = Math.min(minA, projection);
+          maxA = Math.max(maxA, projection);
+        });
+        polygonB.forEach((point) => {
+          const projection = point.x * normalizedX + point.y * normalizedY;
+          minB = Math.min(minB, projection);
+          maxB = Math.max(maxB, projection);
+        });
+        if (maxA < minB || maxB < minA) return false;
+      }
+    }
+    return true;
+  }
+
+  shatterObsidianPlane(plane) {
+    for (let i = 0; i < 32; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 120 + Math.random() * 280;
+      this.glassParticles.push({
+        x: plane.x + (Math.random() - 0.5) * plane.width,
+        y: plane.y + (Math.random() - 0.5) * plane.height,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 80,
+        life: 0.8 + Math.random() * 1.1,
+        angle: Math.random() * Math.PI,
+        spin: (Math.random() - 0.5) * 12,
+        obsidian: true,
+      });
+    }
+  }
+
   updateGlassHazards(dt) {
     if (this.levelId !== "level5") return;
     this.glassHazards.forEach((hazard) => {
@@ -1239,6 +1370,90 @@ export class Game {
     this.glassParticles = this.glassParticles.filter((particle) => particle.life > 0);
   }
 
+  drawObsidianPlanes(ctx) {
+    if (this.levelId !== "level5") return;
+
+    ctx.save();
+    this.obsidianPlanes.forEach((plane, index) => {
+      const cycleTime = (this.elapsed + plane.phase) % plane.period;
+      plane.warning = cycleTime >= plane.period - 2.0 && cycleTime < plane.period - 0.75;
+      plane.active = cycleTime < 1.15;
+      const warningPulse = 0.5 + (Math.sin(this.elapsed * 9 + index * 1.8) + 1) * 0.25;
+
+      ctx.save();
+      ctx.translate(plane.x, plane.y);
+      ctx.rotate(plane.angle);
+
+      ctx.fillStyle = plane.active
+        ? "rgba(191, 62, 54, 0.74)"
+        : plane.warning
+          ? `rgba(255, 156, 54, ${0.32 + warningPulse * 0.32})`
+          : "rgba(48, 43, 50, 0.78)";
+      ctx.strokeStyle = plane.active
+        ? "#ffb066"
+        : plane.warning
+          ? "#ffca62"
+          : "#7c4f3d";
+      ctx.lineWidth = plane.active ? 3 : plane.warning ? 2 : 1;
+      ctx.shadowColor = plane.active ? "#ff5a38" : plane.warning ? "#ffad45" : "#6f4a39";
+      ctx.shadowBlur = plane.active ? 26 : plane.warning ? 18 * warningPulse : 8;
+      ctx.fillRect(-plane.width / 2, -plane.height / 2, plane.width, plane.height);
+      ctx.strokeRect(-plane.width / 2, -plane.height / 2, plane.width, plane.height);
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = plane.warning || plane.active
+        ? "#ffe18a"
+        : "rgba(177, 132, 104, 0.5)";
+      ctx.lineWidth = 1.4;
+      for (let i = -plane.width / 2 + 16; i < plane.width / 2; i += 28) {
+        ctx.beginPath();
+        ctx.moveTo(i, -plane.height / 2);
+        ctx.lineTo(i + 7, 0);
+        ctx.lineTo(i - 3, plane.height / 2);
+        ctx.stroke();
+      }
+
+      if (plane.warning || plane.active) {
+        ctx.setLineDash([6, 5]);
+        ctx.strokeStyle = plane.active
+          ? "rgba(255, 96, 56, 0.82)"
+          : `rgba(255, 188, 72, ${warningPulse})`;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(
+          -plane.width / 2 - 12,
+          -plane.height / 2 - 12,
+          plane.width + 24,
+          plane.height + 24
+        );
+        ctx.setLineDash([]);
+      }
+
+      ctx.fillStyle = plane.active ? "#ffe7ba" : plane.warning ? "#ffd56e" : "#b66c4a";
+      ctx.font = "700 8px Rajdhani, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        plane.active ? "CLEAVAGE" : plane.warning ? "WARNING" : `PLANE 0${index + 1}`,
+        0,
+        -plane.height / 2 - 16
+      );
+      ctx.restore();
+    });
+    ctx.restore();
+
+    this.anemometerTowers.forEach((tower) => {
+      if (!tower.repositionFlash) return;
+      ctx.save();
+      ctx.translate(tower.x, tower.y - 208 * tower.scale);
+      ctx.strokeStyle = `rgba(255, 174, 86, ${tower.repositionFlash})`;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([10, 7]);
+      ctx.beginPath();
+      ctx.arc(0, 0, (90 + (1 - tower.repositionFlash) * 42) * tower.scale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+
   drawGlassHazards(ctx) {
     if (this.levelId !== "level5") return;
     ctx.save();
@@ -1267,8 +1482,15 @@ export class Game {
       ctx.translate(particle.x, particle.y);
       ctx.rotate(particle.angle);
       ctx.globalAlpha = Math.min(1, particle.life * 2);
-      ctx.fillStyle = "#a7fff5";
-      ctx.fillRect(-4, -2, 8, 4);
+      ctx.fillStyle = particle.obsidian ? "#ff9b58" : "#a7fff5";
+      ctx.shadowColor = particle.obsidian ? "#ff5c32" : "#72d9d4";
+      ctx.shadowBlur = particle.obsidian ? 8 : 0;
+      ctx.fillRect(
+        particle.obsidian ? -5 : -4,
+        particle.obsidian ? -3 : -2,
+        particle.obsidian ? 10 : 8,
+        particle.obsidian ? 6 : 4
+      );
       ctx.restore();
     });
     ctx.restore();
