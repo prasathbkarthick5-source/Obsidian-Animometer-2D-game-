@@ -86,6 +86,36 @@ document.getElementById("level3StartButton").addEventListener("click", () => {
   game.start();
 });
 
+document.getElementById("crosswindLevelButton").addEventListener("click", () => {
+  game.setLevel("level4");
+  game.resetCalibrationChallenge();
+  closeMenuPanels();
+  mainMenu.classList.add("hidden");
+  document.querySelector(".topbar").classList.remove("hidden");
+  document.querySelector(".game-shell").classList.remove("menu-active");
+  document.getElementById("level4BriefingOverlay").classList.remove("hidden");
+});
+
+document.getElementById("level4StartButton").addEventListener("click", () => {
+  document.getElementById("level4BriefingOverlay").classList.add("hidden");
+  game.start();
+});
+
+document.getElementById("obsidianLevelButton").addEventListener("click", () => {
+  game.setLevel("level5");
+  game.resetCalibrationChallenge();
+  closeMenuPanels();
+  mainMenu.classList.add("hidden");
+  document.querySelector(".topbar").classList.remove("hidden");
+  document.querySelector(".game-shell").classList.remove("menu-active");
+  document.getElementById("level5BriefingOverlay").classList.remove("hidden");
+});
+
+document.getElementById("level5StartButton").addEventListener("click", () => {
+  document.getElementById("level5BriefingOverlay").classList.add("hidden");
+  game.start();
+});
+
 document.querySelectorAll("[data-panel]").forEach((button) => {
   button.addEventListener("click", () => openMenuPanel(button.dataset.panel));
 });
@@ -134,6 +164,10 @@ document.getElementById("challengeRestartButton").addEventListener("click", () =
 });
 
 window.addEventListener("keydown", (event) => {
+  if (event.code === "KeyR" && !event.repeat && game.state === "running") {
+    game.resetCalibrationChallenge();
+    game.restart();
+  }
   if (event.code === "Escape" || event.code === "KeyP") {
     if (!event.repeat) {
       if (menuPanels.some((panel) => panel.classList.contains("open"))) {

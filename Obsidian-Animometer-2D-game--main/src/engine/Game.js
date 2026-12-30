@@ -111,6 +111,8 @@ export class Game {
       outcome: "running",
       streak: 0,
     };
+    this.savedScores = this.loadSavedScores();
+    this.challenge.bestScore = this.savedScores.level1 || 0;
     this.windConduits = [
       { from: 0, to: 1, efficiency: 0.72, seal: 0.96, phase: 0.2 },
       { from: 1, to: 2, efficiency: 0.76, seal: 0.98, phase: 1.7 },
@@ -338,7 +340,24 @@ export class Game {
     });
 
     if (wind.conduitEnabled) {
+      this.anemometerTowers.forEach((tower) => {
+        tower.conduitBonus = 0;
+        tower.conduitLoss = 0;
+        tower.conduitFlow = 0;
+        tower.baseEffectiveSpeed =
+          wind.currentSpeed *
+          tower.exposure *
+          tower.positionFactor *
+          tower.alignment *
+          (tower.component ? 1 : 0);
+        tower.effectiveSpeed = tower.baseEffectiveSpeed;
+      });
       for (let pass = 0; pass < 3; pass++) {
+        this.anemometerTowers.forEach((tower) => {
+          tower.effectiveSpeed = tower.baseEffectiveSpeed;
+          tower.conduitBonus = 0;
+          tower.conduitLoss = 0;
+        });
         this.windConduits.forEach((conduit) => {
           const upstream = this.anemometerTowers[conduit.from];
           const downstream = this.anemometerTowers[conduit.to];
@@ -519,12 +538,46 @@ export class Game {
     }
 
     challenge.bestScore = Math.max(challenge.bestScore, challenge.score);
+    this.saveLevelResult(success, challenge.score);
     const chargeText = challenge.charges === Number.POSITIVE_INFINITY
       ? "Unlimited"
       : challenge.charges;
     document.getElementById("challengeMessage").textContent =
       `Score ${challenge.score} // Time ${challenge.remaining.toFixed(1)}s // Adjustments ${chargeText}`;
     document.getElementById("challengeOverlay").classList.remove("hidden");
+  }
+
+  loadSavedScores() {
+    try {
+      return JSON.parse(localStorage.getItem("obsidianAnemometerScores") || "{}");
+    } catch {
+      return {};
+    }
+  }
+
+  saveLevelResult(success, score) {
+    if (!success) return;
+    const levelKey = this.levelId;
+    const previous = Number(this.savedScores[levelKey] || 0);
+    if (score > previous) {
+      this.savedScores[levelKey] = Math.round(score);
+      try {
+        localStorage.setItem("obsidianAnemometerScores", JSON.stringify(this.savedScores));
+      } catch {
+        // Storage can be unavailable in private or restricted browser contexts.
+      }
+    }
+    const unlocked = this.savedScores.unlockedLevel || 1;
+    const levelNumber = Number(levelKey.replace("level", ""));
+    const nextLevel = Math.min(5, levelNumber + 1);
+    if (levelNumber < 5 && nextLevel > unlocked) {
+      this.savedScores.unlockedLevel = nextLevel;
+      try {
+        localStorage.setItem("obsidianAnemometerScores", JSON.stringify(this.savedScores));
+      } catch {
+        // Keep progression in memory when persistent storage is unavailable.
+      }
+    }
   }
 
   resetCalibrationChallenge() {
@@ -535,15 +588,18 @@ export class Game {
         ? 10
         : this.levelId === "level3"
           ? 12
-          : this.levelId === "level5"
-            ? 14
-            : 8;
+          : this.levelId === "level4"
+            ? 12
+            : this.levelId === "level5"
+              ? 14
+              : 8;
     this.challenge.equilibrium = 0;
     this.challenge.score = 0;
     this.challenge.streak = 0;
     this.challenge.status = "CHALLENGE ACTIVE";
     this.challenge.outcome = "running";
     this.challenge.active = true;
+    this.challenge.bestScore = Number(this.savedScores[this.levelId] || 0);
     document.getElementById("challengeOverlay").classList.add("hidden");
   }
 
@@ -614,6 +670,32 @@ export class Game {
       this.challenge.charges = 12;
       this.challenge.equilibriumRequired = 6;
       this.challenge.status = "LEVEL 3 // HARD";
+    } else if (levelId === "level4") {
+      this.windPhysics.driftEnabled = true;
+      this.anemometerTowers = [
+        { x: 220, y: 440, scale: 0.90, speed: 1.08, phase: 0.4, angle: -0.55, direction: 1, mastOffset: 0, component: true, manualGain: 1,
+          navigation: { minX: 140, maxX: 300, minY: 390, maxY: 540 } },
+        { x: 520, y: 350, scale: 1.00, speed: 1.31, phase: 1.7, angle: 0.85, direction: -1, mastOffset: 0, component: true, manualGain: 1,
+          navigation: { minX: 440, maxX: 600, minY: 300, maxY: 450 } },
+        { x: 760, y: 420, scale: 0.96, speed: 1.24, phase: 3.2, angle: 1.72, direction: 1, mastOffset: 0, component: true, manualGain: 1,
+          navigation: { minX: 680, maxX: 840, minY: 340, maxY: 520 } },
+        { x: 1040, y: 340, scale: 1.04, speed: 1.38, phase: 4.8, angle: -1.95, direction: -1, mastOffset: 0, component: true, manualGain: 1,
+          navigation: { minX: 960, maxX: 1120, minY: 290, maxY: 440 } },
+      ];
+      this.windConduits = [
+        { from: 0, to: 1, efficiency: 0.60, seal: 0.84, phase: 0.3 },
+        { from: 1, to: 2, efficiency: 0.62, seal: 0.86, phase: 1.4 },
+        { from: 2, to: 3, efficiency: 0.58, seal: 0.82, phase: 2.6 },
+        { from: 3, to: 0, efficiency: 0.54, seal: 0.78, phase: 3.8 },
+      ];
+      this.windPhysics.baseSpeed = 28.29442;
+      this.windPhysics.targetSpeed = 28.29442;
+      this.windPhysics.direction = Math.PI * 0.18;
+      this.challenge.duration = 70;
+      this.challenge.remaining = 70;
+      this.challenge.charges = 12;
+      this.challenge.equilibriumRequired = 7;
+      this.challenge.status = "LEVEL 4 // VOLCANIC CROSSWIND";
     } else if (levelId === "level5") {
       this.anemometerTowers = [
         { x: 170, y: 500, scale: 0.88, speed: 1.08, phase: 0.5, angle: -0.95, direction: 1, mastOffset: 0, component: true, manualGain: 1,
@@ -671,6 +753,10 @@ export class Game {
       ];
     }
     this.selectedTower = 0;
+    const targetRange = document.getElementById("targetSpeedRange");
+    const baseRange = document.getElementById("baseWindRange");
+    if (targetRange) targetRange.value = String(Math.round(this.windPhysics.targetSpeed / 0.514444));
+    if (baseRange) baseRange.value = String((this.windPhysics.baseSpeed / 0.514444).toFixed(1));
   }
 
   resize() {
@@ -1318,6 +1404,10 @@ export class Game {
 
   updateGlassHazards(dt) {
     if (this.levelId !== "level5") return;
+    const fogLine = Math.max(300, 560 - this.elapsed * 1.8);
+    if (this.player.y + this.player.height > fogLine) {
+      this.player.reset();
+    }
     this.glassHazards.forEach((hazard) => {
       hazard.y += hazard.speed * dt;
       hazard.x = hazard.baseX + Math.sin(this.elapsed * 1.25 + hazard.phase) * 26;

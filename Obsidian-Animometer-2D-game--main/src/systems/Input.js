@@ -10,7 +10,7 @@ export class Input {
       const code = event.code;
       if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space", "KeyA", "KeyD", "KeyW",
         "KeyQ", "KeyE", "KeyJ", "KeyL", "KeyI", "KeyK",         "KeyZ", "KeyX", "KeyN", "KeyC", "KeyF", "KeyG", "KeyH", "KeyV",
-        "Digit1", "Digit2", "Digit3"].includes(code)) {
+        "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "KeyR"].includes(code)) {
         event.preventDefault();
       }
       if (!this.keys.has(code)) this.justPressed.add(code);

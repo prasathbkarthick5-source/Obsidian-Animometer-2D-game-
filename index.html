@@ -65,6 +65,8 @@
             <button type="button" data-tower="0">01</button>
             <button type="button" data-tower="1">02</button>
             <button type="button" data-tower="2">03</button>
+            <button type="button" data-tower="3">04</button>
+            <button type="button" data-tower="4">05</button>
           </div>
           <button type="button" data-tower-action="reverse" title="Reverse rotor">REV</button>
           <button type="button" data-tower-action="component" title="Toggle rotor component">CUP</button>
@@ -158,6 +160,16 @@
               <span class="level-number">03</span>
               <b>AZURE PEAK</b>
               <small>3 TOWERS // 50.0 KT // 12 CHANGES</small>
+            </button>
+            <button class="level-card active" id="crosswindLevelButton" type="button">
+              <span class="level-number">04</span>
+              <b>VOLCANIC CROSSWIND</b>
+              <small>4 TOWERS // 55.0 KT // 12 CHANGES</small>
+            </button>
+            <button class="level-card active" id="obsidianLevelButton" type="button">
+              <span class="level-number">05</span>
+              <b>OBSIDIAN MASTERY</b>
+              <small>5 TOWERS // 60.0 KT // 14 CHANGES</small>
             </button>
           </div>
         </section>
@@ -275,6 +287,32 @@
             </div>
             <p>Navigation paths are constrained; each mast must remain inside its assigned route.</p>
             <button id="level3StartButton" type="button">BEGIN LEVEL 3</button>
+          </div>
+        </div>
+
+        <div id="level4BriefingOverlay" class="overlay hidden">
+          <div class="overlay-card tutorial-card">
+            <p class="eyebrow">LEVEL 4 // VOLCANIC CROSSWIND</p>
+            <h2>THE SHARED WEATHER ENGINE</h2>
+            <div class="tutorial-steps">
+              <div><b>1</b><span>Calibrate four towers through four crosswind conduits.</span></div>
+              <div><b>2</b><span>Compensate for shifting crosswind drift.</span></div>
+              <div><b>3</b><span>Hold <strong>55.0 KT</strong> for 7 seconds using 12 changes.</span></div>
+            </div>
+            <button id="level4StartButton" type="button">BEGIN LEVEL 4</button>
+          </div>
+        </div>
+
+        <div id="level5BriefingOverlay" class="overlay hidden">
+          <div class="overlay-card tutorial-card">
+            <p class="eyebrow">LEVEL 5 // OBSIDIAN MASTERY</p>
+            <h2>THE FINAL EQUILIBRIUM</h2>
+            <div class="tutorial-steps">
+              <div><b>1</b><span>Calibrate five towers through seven airflow paths.</span></div>
+              <div><b>2</b><span>Survive rising volcanic fog and constrained navigation lanes.</span></div>
+              <div><b>3</b><span>Hold <strong>60.0 KT</strong> for 8 seconds using 14 changes.</span></div>
+            </div>
+            <button id="level5StartButton" type="button">BEGIN LEVEL 5</button>
           </div>
         </div>
 
