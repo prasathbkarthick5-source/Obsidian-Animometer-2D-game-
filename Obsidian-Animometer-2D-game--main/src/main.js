@@ -17,6 +17,16 @@ function closeMenuPanels() {
   menuPanels.forEach((panel) => panel.classList.remove("open"));
 }
 
+function hideLevelBriefings() {
+  [
+    "tutorialOverlay",
+    "level2BriefingOverlay",
+    "level3BriefingOverlay",
+    "level4BriefingOverlay",
+    "level5BriefingOverlay",
+  ].forEach((id) => document.getElementById(id).classList.add("hidden"));
+}
+
 function beginExpedition() {
   closeMenuPanels();
   mainMenu.classList.add("hidden");
@@ -27,16 +37,20 @@ function beginExpedition() {
 }
 
 document.getElementById("playGameButton").addEventListener("click", () => {
+  hideLevelBriefings();
   game.setLevel("level1");
   game.resetCalibrationChallenge();
-  closeMenuPanels();
-  mainMenu.classList.add("hidden");
-  document.querySelector(".topbar").classList.remove("hidden");
-  document.querySelector(".game-shell").classList.remove("menu-active");
-  document.getElementById("tutorialOverlay").classList.remove("hidden");
+  game.playOpeningCinematic(() => {
+    closeMenuPanels();
+    mainMenu.classList.add("hidden");
+    document.querySelector(".topbar").classList.remove("hidden");
+    document.querySelector(".game-shell").classList.remove("menu-active");
+    document.getElementById("tutorialOverlay").classList.remove("hidden");
+  });
 });
 
 document.getElementById("quarryLevelButton").addEventListener("click", () => {
+  hideLevelBriefings();
   game.setLevel("level2");
   game.resetCalibrationChallenge();
   closeMenuPanels();
@@ -47,6 +61,7 @@ document.getElementById("quarryLevelButton").addEventListener("click", () => {
 });
 
 document.getElementById("ashenLevelButton").addEventListener("click", () => {
+  hideLevelBriefings();
   game.setLevel("level1");
   game.resetCalibrationChallenge();
   closeMenuPanels();
@@ -69,6 +84,7 @@ document.getElementById("level2StartButton").addEventListener("click", () => {
 });
 
 document.getElementById("azureLevelButton").addEventListener("click", () => {
+  hideLevelBriefings();
   game.setLevel("level3");
   game.resetCalibrationChallenge();
   closeMenuPanels();
@@ -85,6 +101,7 @@ document.getElementById("level3StartButton").addEventListener("click", () => {
 });
 
 document.getElementById("crosswindLevelButton").addEventListener("click", () => {
+  hideLevelBriefings();
   game.setLevel("level4");
   game.resetCalibrationChallenge();
   closeMenuPanels();
@@ -96,11 +113,11 @@ document.getElementById("crosswindLevelButton").addEventListener("click", () => 
 
 document.getElementById("level4StartButton").addEventListener("click", () => {
   document.getElementById("level4BriefingOverlay").classList.add("hidden");
-  startOverlay.classList.add("hidden");
   game.start();
 });
 
 document.getElementById("obsidianLevelButton").addEventListener("click", () => {
+  hideLevelBriefings();
   game.setLevel("level5");
   game.resetCalibrationChallenge();
   closeMenuPanels();
@@ -112,7 +129,6 @@ document.getElementById("obsidianLevelButton").addEventListener("click", () => {
 
 document.getElementById("level5StartButton").addEventListener("click", () => {
   document.getElementById("level5BriefingOverlay").classList.add("hidden");
-  startOverlay.classList.add("hidden");
   game.start();
 });
 
@@ -126,6 +142,10 @@ document.querySelectorAll(".panel-back").forEach((button) => {
 
 document.getElementById("startButton").addEventListener("click", () => game.start());
 document.getElementById("restartButton").addEventListener("click", () => game.restart());
+document.getElementById("restartTopButton").addEventListener("click", () => {
+  game.resetCalibrationChallenge();
+  game.restart();
+});
 document.getElementById("pauseButton").addEventListener("click", () => game.togglePause());
 
 document.getElementById("effectsToggle").addEventListener("change", (event) => {

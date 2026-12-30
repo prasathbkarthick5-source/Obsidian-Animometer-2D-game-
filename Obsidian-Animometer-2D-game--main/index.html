@@ -13,14 +13,52 @@
           <span class="brand-mark" aria-hidden="true"></span>
           <div>
             <p>VOLCANIC GLASS</p>
-            <h1>QUARRY // 02</h1>
+            <h1 id="levelName">ASHEN RIDGE // 01</h1>
           </div>
         </div>
-        <button id="pauseButton" class="icon-button" type="button" aria-label="Pause game">II</button>
+        <div class="topbar-actions">
+          <span id="liveStatus" class="live-status"><i></i> SYSTEM READY</span>
+          <button id="restartTopButton" class="icon-button restart-button" type="button" aria-label="Restart level" title="Restart level">↻</button>
+          <button id="pauseButton" class="icon-button" type="button" aria-label="Pause game">II</button>
+        </div>
       </header>
 
       <section class="canvas-wrap" aria-label="Obsidian Anemometer game">
         <canvas id="gameCanvas" width="1280" height="720"></canvas>
+        <div id="gameHud" class="game-hud" aria-label="Gameplay status">
+          <article class="hud-module hud-level">
+            <small>CURRENT LEVEL</small>
+            <strong id="hudLevel">01 // ASHEN RIDGE</strong>
+          </article>
+          <article class="hud-module">
+            <small>TARGET WIND</small>
+            <strong><span id="hudTarget">40.0</span> <em>KT</em></strong>
+          </article>
+          <article class="hud-module">
+            <small>LIVE WIND</small>
+            <strong class="cyan"><span id="hudWind">8.4</span> <em>KT</em></strong>
+          </article>
+          <article class="hud-module">
+            <small>TIME LEFT</small>
+            <strong id="hudTime">02:00</strong>
+          </article>
+          <article class="hud-module">
+            <small>CALIBRATION</small>
+            <strong id="hudCharges">∞ CHARGES</strong>
+          </article>
+          <article class="hud-module">
+            <small>BALANCED</small>
+            <strong><span id="hudBalanced">0</span>/<span id="hudTowerCount">2</span></strong>
+          </article>
+          <article class="hud-module">
+            <small>VISIBILITY</small>
+            <strong id="hudVisibility">100%</strong>
+          </article>
+          <article class="hud-module hud-score">
+            <small>SCORE</small>
+            <strong id="hudScore">000000</strong>
+          </article>
+        </div>
         <div id="towerControls" class="tower-controls" aria-label="Anemometer controls">
           <span class="tower-control-title">ROTOR CONSOLE</span>
           <div class="tower-selectors">
@@ -105,7 +143,7 @@
 
         <section id="levelsPanel" class="menu-panel" aria-label="Level selection">
           <button class="panel-back" type="button" aria-label="Back to menu">‹ BACK</button>
-          <p class="panel-eyebrow">EXPEDITION ATLAS // 04 REGIONS</p>
+          <p class="panel-eyebrow">EXPEDITION ATLAS // 03 REGIONS</p>
           <h2>SELECT REGION</h2>
           <div class="level-grid">
             <button class="level-card active" id="ashenLevelButton" type="button">
@@ -193,6 +231,18 @@
               <span><kbd>W</kbd> / <kbd>SPACE</kbd> Jump</span>
             </div>
           </div>
+
+          <div id="storyCinematic" class="story-cinematic hidden" aria-label="Opening story sequence">
+            <div class="cinematic-bars" aria-hidden="true"></div>
+            <div class="cinematic-vignette" aria-hidden="true"></div>
+            <div class="cinematic-copy">
+              <p id="cinematicEyebrow">THE LAST SURVEY // CHAPTER I</p>
+              <h2 id="cinematicTitle">THE WIND WENT SILENT</h2>
+              <p id="cinematicText">Beneath the obsidian crown, the ancient anemometers waited for a hand brave enough to wake them.</p>
+            </div>
+            <div class="cinematic-progress" aria-hidden="true"><i></i></div>
+            <button id="skipCinematicButton" type="button">SKIP SEQUENCE</button>
+          </div>
         </div>
 
         <div id="endOverlay" class="overlay hidden">
@@ -245,9 +295,9 @@
             <p class="eyebrow">LEVEL 4 // VOLCANIC CROSSWIND</p>
             <h2>THE SHARED WEATHER ENGINE</h2>
             <div class="tutorial-steps">
-              <div><b>1</b><span>Calibrate four towers across a drifting crosswind.</span></div>
-              <div><b>2</b><span>Compensate for four sealed conduit connections.</span></div>
-              <div><b>3</b><span>Maintain <strong>55.0 KT</strong> equilibrium for 7 seconds using 12 changes.</span></div>
+              <div><b>1</b><span>Calibrate four towers through four crosswind conduits.</span></div>
+              <div><b>2</b><span>Compensate for shifting crosswind drift.</span></div>
+              <div><b>3</b><span>Hold <strong>55.0 KT</strong> for 7 seconds using 12 changes.</span></div>
             </div>
             <button id="level4StartButton" type="button">BEGIN LEVEL 4</button>
           </div>
@@ -258,12 +308,10 @@
             <p class="eyebrow">LEVEL 5 // OBSIDIAN MASTERY</p>
             <h2>THE FINAL EQUILIBRIUM</h2>
             <div class="tutorial-steps">
-              <div><b>1</b><span>Calibrate five towers through seven interconnected airflow paths.</span></div>
-              <div><b>2</b><span>Evade the falling glass and outrun the rising volcanic fog.</span></div>
-              <div><b>3</b><span>Hold every tower at <strong>60.0 KT</strong> with 14 calibration charges.</span></div>
-              <div><b>4</b><span>Watch glowing cleavage warnings; contact shatters the plane and repositions its linked rotor.</span></div>
+              <div><b>1</b><span>Calibrate five towers through seven airflow paths.</span></div>
+              <div><b>2</b><span>Survive rising volcanic fog and constrained navigation lanes.</span></div>
+              <div><b>3</b><span>Hold <strong>60.0 KT</strong> for 8 seconds using 14 changes.</span></div>
             </div>
-            <p>Navigation lanes are constrained. Maintain the final balance for 8 seconds to master the obsidian engine.</p>
             <button id="level5StartButton" type="button">BEGIN LEVEL 5</button>
           </div>
         </div>

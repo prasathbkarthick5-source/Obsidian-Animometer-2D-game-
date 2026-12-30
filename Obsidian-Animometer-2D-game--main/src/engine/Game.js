@@ -112,14 +112,20 @@ export class Game {
       streak: 0,
     };
     this.savedScores = this.loadSavedScores();
-    this.challenge.bestScore = this.savedScores.level1 || 0;
+    this.glassHazards = [];
+    this.glassParticles = [];
+    this.obsidianPlanes = [];
+    this.audio = null;
+    this.ambientGain = null;
+    this.rotorOscillator = null;
+    this.rotorGain = null;
+    this.lastWarningTone = -10;
+    this.victoryTime = 0;
+    this.victoryParticles = [];
     this.windConduits = [
       { from: 0, to: 1, efficiency: 0.72, seal: 0.96, phase: 0.2 },
       { from: 1, to: 2, efficiency: 0.76, seal: 0.98, phase: 1.7 },
     ];
-    this.glassHazards = [];
-    this.glassParticles = [];
-    this.obsidianPlanes = [];
     this.setLevel("level1");
     this.bindTouch();
     this.lastTime = performance.now();
@@ -275,6 +281,7 @@ export class Game {
   applyTowerAction(action) {
     const tower = this.anemometerTowers[this.selectedTower];
     if (!tower) return;
+    this.playMechanicalTick();
     if (
       this.challenge.active &&
       this.challenge.outcome === "running" &&
@@ -341,9 +348,6 @@ export class Game {
 
     if (wind.conduitEnabled) {
       this.anemometerTowers.forEach((tower) => {
-        tower.conduitBonus = 0;
-        tower.conduitLoss = 0;
-        tower.conduitFlow = 0;
         tower.baseEffectiveSpeed =
           wind.currentSpeed *
           tower.exposure *
@@ -351,6 +355,9 @@ export class Game {
           tower.alignment *
           (tower.component ? 1 : 0);
         tower.effectiveSpeed = tower.baseEffectiveSpeed;
+        tower.conduitBonus = 0;
+        tower.conduitLoss = 0;
+        tower.conduitFlow = 0;
       });
       for (let pass = 0; pass < 3; pass++) {
         this.anemometerTowers.forEach((tower) => {
@@ -507,6 +514,7 @@ export class Game {
       Math.min(2.5, tower.manualGain * tower.targetGauge / actual)
     );
     if (challenge.charges !== Number.POSITIVE_INFINITY) challenge.charges -= 1;
+    this.playMechanicalTick();
     challenge.equilibrium = Math.max(0, challenge.equilibrium - 0.18);
     challenge.score = Math.max(0, challenge.score - 20);
     this.windPhysics.calibrationFeedback =
@@ -522,6 +530,7 @@ export class Game {
     challenge.active = false;
 
     if (success) {
+      this.playVictorySound();
       const timeBonus = Math.round(challenge.remaining * 25);
       const chargeBonus = challenge.charges === Number.POSITIVE_INFINITY
         ? 300
@@ -557,26 +566,17 @@ export class Game {
 
   saveLevelResult(success, score) {
     if (!success) return;
-    const levelKey = this.levelId;
-    const previous = Number(this.savedScores[levelKey] || 0);
-    if (score > previous) {
-      this.savedScores[levelKey] = Math.round(score);
-      try {
-        localStorage.setItem("obsidianAnemometerScores", JSON.stringify(this.savedScores));
-      } catch {
-        // Storage can be unavailable in private or restricted browser contexts.
-      }
+    const previous = Number(this.savedScores[this.levelId] || 0);
+    if (score > previous) this.savedScores[this.levelId] = Math.round(score);
+    const levelNumber = Number(this.levelId.replace("level", ""));
+    const unlocked = Number(this.savedScores.unlockedLevel || 1);
+    if (levelNumber < 5 && levelNumber + 1 > unlocked) {
+      this.savedScores.unlockedLevel = levelNumber + 1;
     }
-    const unlocked = this.savedScores.unlockedLevel || 1;
-    const levelNumber = Number(levelKey.replace("level", ""));
-    const nextLevel = Math.min(5, levelNumber + 1);
-    if (levelNumber < 5 && nextLevel > unlocked) {
-      this.savedScores.unlockedLevel = nextLevel;
-      try {
-        localStorage.setItem("obsidianAnemometerScores", JSON.stringify(this.savedScores));
-      } catch {
-        // Keep progression in memory when persistent storage is unavailable.
-      }
+    try {
+      localStorage.setItem("obsidianAnemometerScores", JSON.stringify(this.savedScores));
+    } catch {
+      // Persistent storage may be unavailable in restricted browser contexts.
     }
   }
 
@@ -697,6 +697,7 @@ export class Game {
       this.challenge.equilibriumRequired = 7;
       this.challenge.status = "LEVEL 4 // VOLCANIC CROSSWIND";
     } else if (levelId === "level5") {
+      this.windPhysics.driftEnabled = true;
       this.anemometerTowers = [
         { x: 170, y: 500, scale: 0.88, speed: 1.08, phase: 0.5, angle: -0.95, direction: 1, mastOffset: 0, component: true, manualGain: 1,
           navigation: { minX: 110, maxX: 270, minY: 430, maxY: 570 } },
@@ -721,12 +722,16 @@ export class Game {
       this.windPhysics.baseSpeed = 30.86664;
       this.windPhysics.targetSpeed = 30.86664;
       this.windPhysics.direction = Math.PI * 1.12;
-      this.windPhysics.driftEnabled = true;
       this.challenge.duration = 65;
       this.challenge.remaining = 65;
       this.challenge.charges = 14;
       this.challenge.equilibriumRequired = 8;
       this.challenge.status = "LEVEL 5 // OBSIDIAN MASTERY";
+      this.fogBands = [
+        { y: 560, width: 820, speed: 12, phase: 0.2 },
+        { y: 610, width: 920, speed: -9, phase: 2.1 },
+        { y: 650, width: 1000, speed: 7, phase: 4.5 },
+      ];
       this.glassHazards = [
         { x: 260, y: 620, baseX: 260, width: 28, height: 38, speed: 82, phase: 0.4 },
         { x: 510, y: 540, baseX: 510, width: 34, height: 44, speed: 105, phase: 1.7 },
@@ -746,17 +751,13 @@ export class Game {
         { x: 1080, y: 550, width: 190, height: 18, angle: -0.36, phase: 5.1, period: 6.4, linkedTower: 4,
           safePosition: { x: 1110, y: 510, angle: 2.72, manualGain: 1 } },
       ];
-      this.fogBands = [
-        { y: 560, width: 820, speed: 12, phase: 0.2 },
-        { y: 610, width: 920, speed: -9, phase: 2.1 },
-        { y: 650, width: 1000, speed: 7, phase: 4.5 },
-      ];
     }
     this.selectedTower = 0;
     const targetRange = document.getElementById("targetSpeedRange");
     const baseRange = document.getElementById("baseWindRange");
     if (targetRange) targetRange.value = String(Math.round(this.windPhysics.targetSpeed / 0.514444));
     if (baseRange) baseRange.value = String((this.windPhysics.baseSpeed / 0.514444).toFixed(1));
+    this.updateHud();
   }
 
   resize() {
@@ -764,7 +765,146 @@ export class Game {
     this.canvas.height = this.height;
   }
 
+  initAudio() {
+    if (this.audio) {
+      if (this.audio.state === "suspended") this.audio.resume();
+      return;
+    }
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    this.audio = new AudioContext();
+
+    const master = this.audio.createGain();
+    master.gain.value = 0.28;
+    master.connect(this.audio.destination);
+    this.masterGain = master;
+
+    const ambient = this.audio.createOscillator();
+    const ambientGain = this.audio.createGain();
+    ambient.type = "sawtooth";
+    ambient.frequency.value = 43;
+    ambientGain.gain.value = 0.025;
+    ambient.connect(ambientGain);
+    ambientGain.connect(master);
+    ambient.start();
+    this.ambientGain = ambientGain;
+
+    const rumble = this.audio.createOscillator();
+    const rumbleGain = this.audio.createGain();
+    rumble.type = "triangle";
+    rumble.frequency.value = 31;
+    rumbleGain.gain.value = 0.018;
+    rumble.connect(rumbleGain);
+    rumbleGain.connect(master);
+    rumble.start();
+    this.rumbleGain = rumbleGain;
+
+    const rotor = this.audio.createOscillator();
+    const rotorGain = this.audio.createGain();
+    rotor.type = "sine";
+    rotor.frequency.value = 68;
+    rotorGain.gain.value = 0.012;
+    rotor.connect(rotorGain);
+    rotorGain.connect(master);
+    rotor.start();
+    this.rotorOscillator = rotor;
+    this.rotorGain = rotorGain;
+  }
+
+  playTone(frequency, duration = 0.25, type = "sine", volume = 0.07, delay = 0) {
+    this.initAudio();
+    if (!this.audio) return;
+    const start = this.audio.currentTime + delay;
+    const oscillator = this.audio.createOscillator();
+    const gain = this.audio.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, start);
+    gain.gain.setValueAtTime(volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+    oscillator.connect(gain);
+    gain.connect(this.masterGain);
+    oscillator.start(start);
+    oscillator.stop(start + duration);
+  }
+
+  playMechanicalTick() {
+    this.playTone(180, 0.08, "square", 0.025);
+  }
+
+  playWarningSound() {
+    if (this.elapsed - this.lastWarningTone < 2.5) return;
+    this.lastWarningTone = this.elapsed;
+    this.playTone(126, 0.18, "sawtooth", 0.06);
+    this.playTone(96, 0.28, "sawtooth", 0.045, 0.24);
+  }
+
+  playVictorySound() {
+    [262, 330, 392, 523].forEach((frequency, index) => {
+      this.playTone(frequency, 0.72, "triangle", 0.09, index * 0.11);
+    });
+  }
+
+  playShardSound() {
+    this.playTone(660, 0.18, "sine", 0.055);
+    this.playTone(880, 0.26, "triangle", 0.04, 0.08);
+  }
+
+  playOpeningCinematic(onComplete) {
+    this.initAudio();
+    this.playTone(58, 2.8, "sine", 0.09);
+    this.playTone(87, 2.2, "triangle", 0.055, 0.4);
+
+    const overlay = document.getElementById("storyCinematic");
+    const eyebrow = document.getElementById("cinematicEyebrow");
+    const title = document.getElementById("cinematicTitle");
+    const text = document.getElementById("cinematicText");
+    const scenes = [
+      ["THE LAST SURVEY // CHAPTER I", "THE WIND WENT SILENT", "Beneath the obsidian crown, the ancient anemometers waited for a hand brave enough to wake them."],
+      ["VOLCANIC GLASS // CHAPTER II", "THE QUARRY REMEMBERED", "Its furnace doors opened. Prism light returned to the forgotten instruments—one tower at a time."],
+      ["AETHER GUILD // FINAL DIRECTIVE", "BRING THE SKY BACK", "Tune the rotors. Bind the wind. Restore the balance before the quarry falls still."],
+    ];
+
+    overlay.classList.remove("hidden");
+    let sceneIndex = 0;
+    const progress = overlay.querySelector(".cinematic-progress i");
+    progress.style.animation = "none";
+    void progress.offsetWidth;
+    progress.style.animation = "cinematicProgress 5s linear both";
+
+    const showScene = () => {
+      const scene = scenes[sceneIndex];
+      eyebrow.textContent = scene[0];
+      title.textContent = scene[1];
+      text.textContent = scene[2];
+      const copy = overlay.querySelector(".cinematic-copy");
+      copy.style.animation = "none";
+      void copy.offsetWidth;
+      copy.style.animation = "cinematicCopy 900ms 160ms cubic-bezier(.2,.7,.2,1) both";
+      progress.style.animation = "none";
+      void progress.offsetWidth;
+      progress.style.animation = "cinematicProgress 5s linear both";
+      if (sceneIndex < scenes.length - 1) {
+        this.cinematicTimer = window.setTimeout(() => {
+          sceneIndex += 1;
+          showScene();
+        }, 5000);
+      } else {
+        this.cinematicTimer = window.setTimeout(finish, 5000);
+      }
+    };
+
+    const finish = () => {
+      window.clearTimeout(this.cinematicTimer);
+      overlay.classList.add("hidden");
+      if (onComplete) onComplete();
+    };
+
+    document.getElementById("skipCinematicButton").onclick = finish;
+    showScene();
+  }
+
   start() {
+    this.initAudio();
     document.getElementById("startOverlay").classList.add("hidden");
     this.resetCalibrationChallenge();
     this.lastTime = performance.now();
@@ -774,14 +914,13 @@ export class Game {
   }
 
   restart() {
+    this.initAudio();
     document.getElementById("endOverlay").classList.add("hidden");
+    this.setLevel(this.levelId);
     this.player.reset();
     this.elapsed = 0;
     this.collected = 0;
     this.shards.forEach((shard) => { shard.collected = false; });
-    this.obsidianPlanes.forEach((plane) => {
-      plane.triggered = false;
-    });
     this.resetCalibrationChallenge();
     this.lastTime = performance.now();
     document.getElementById("pauseButton").textContent = "II";
@@ -803,10 +942,78 @@ export class Game {
     }
   }
 
+  updateAtmosphericAudio() {
+    if (!this.audio) return;
+    const now = this.audio.currentTime;
+    const speed = this.windPhysics.currentSpeed || this.windPhysics.baseSpeed;
+    const windLevel = Math.max(0.006, Math.min(0.04, speed / 1000));
+    if (this.ambientGain) {
+      this.ambientGain.gain.setTargetAtTime(windLevel, now, 0.12);
+    }
+    if (this.rotorOscillator && this.rotorGain) {
+      const averageTowerSpeed = this.anemometerTowers.reduce((sum, tower) => sum + (tower.speed || 0), 0) /
+        Math.max(1, this.anemometerTowers.length);
+      this.rotorOscillator.frequency.setTargetAtTime(48 + averageTowerSpeed * 5, now, 0.08);
+      this.rotorGain.gain.setTargetAtTime(0.008 + averageTowerSpeed * 0.002, now, 0.08);
+    }
+  }
+
+  updateHud() {
+    const levelNames = {
+      level1: "01 // ASHEN RIDGE",
+      level2: "02 // GLASS QUARRY",
+      level3: "03 // AZURE PEAK",
+      level4: "04 // VOLCANIC CROSSWIND",
+      level5: "05 // OBSIDIAN MASTERY",
+    };
+    const levelName = levelNames[this.levelId] || levelNames.level1;
+    const targetKnots = this.windPhysics.targetSpeed / 0.514444;
+    const liveKnots = (this.windPhysics.averageSpeed || this.windPhysics.baseSpeed) / 0.514444;
+    const balanced = this.anemometerTowers.filter(
+      (tower) => tower.calibrationState === "balanced"
+    ).length;
+    const charges = this.challenge.charges === Number.POSITIVE_INFINITY
+      ? "∞ CHARGES"
+      : `${this.challenge.charges} CHARGES`;
+    const minutes = Math.floor(this.challenge.remaining / 60);
+    const seconds = Math.floor(this.challenge.remaining % 60);
+    const visibility = this.levelId === "level5"
+      ? Math.max(38, 100 - Math.min(62, this.elapsed * 0.75))
+      : Math.max(76, 100 - this.volcanicAsh.filter((ash) => ash.y > 580).length * 0.08);
+
+    document.getElementById("hudLevel").textContent = levelName;
+    document.getElementById("levelName").textContent =
+      this.levelId === "level1" ? "ASHEN RIDGE // 01"
+        : this.levelId === "level2" ? "GLASS QUARRY // 02"
+          : this.levelId === "level3" ? "AZURE PEAK // 03"
+            : this.levelId === "level4" ? "VOLCANIC CROSSWIND // 04"
+              : "OBSIDIAN MASTERY // 05";
+    document.getElementById("hudTarget").textContent = targetKnots.toFixed(1);
+    document.getElementById("hudWind").textContent = liveKnots.toFixed(1);
+    document.getElementById("hudTime").textContent =
+      `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    document.getElementById("hudCharges").textContent = charges;
+    document.getElementById("hudBalanced").textContent = String(balanced);
+    document.getElementById("hudTowerCount").textContent = String(this.anemometerTowers.length);
+    document.getElementById("hudVisibility").textContent = `${Math.round(visibility)}%`;
+    document.getElementById("hudScore").textContent =
+      String(Math.round(this.challenge.score)).padStart(6, "0");
+
+    const status = document.getElementById("liveStatus");
+    if (status) {
+      status.innerHTML = this.windPhysics.feedbackTone === "correct"
+        ? "<i></i> SYSTEM BALANCED"
+        : this.windPhysics.feedbackTone === "warning"
+          ? "<i></i> WIND WARNING"
+          : "<i></i> CALIBRATING";
+    }
+  }
+
   loop(time) {
     const dt = Math.min((time - this.lastTime) / 1000, 1 / 20);
     this.lastTime = time;
     if (this.state === "running") this.update(dt);
+    if (this.state === "complete") this.updateVictory(dt);
     this.draw();
     this.input.endFrame();
     requestAnimationFrame((nextTime) => this.loop(nextTime));
@@ -817,11 +1024,15 @@ export class Game {
     this.updateTowerControls(dt);
     this.updateWindPhysics(dt);
     this.updateCalibrationChallenge(dt);
+    this.updateLevelFiveHazards(dt);
+    this.updateAtmosphericAudio();
+    this.updateHud();
+    if (this.windPhysics.feedbackTone === "warning" && this.challenge.remaining < 20) {
+      this.playWarningSound();
+    }
     this.player.update(this.input, dt);
     this.player.vy += 1800 * dt;
     Physics.resolvePlayer(this.player, this.platforms, dt);
-    this.updateGlassHazards(dt);
-    this.updateObsidianPlanes(dt);
 
     for (const shard of this.shards) {
       if (shard.collected) continue;
@@ -830,6 +1041,7 @@ export class Game {
       if (Math.hypot(dx, dy) < 44) {
         shard.collected = true;
         this.collected += 1;
+        this.playShardSound();
       }
     }
 
@@ -845,11 +1057,230 @@ export class Game {
     }
   }
 
+  updateLevelFiveHazards(dt) {
+    if (this.levelId !== "level5") return;
+
+    const fogLine = Math.max(300, 560 - this.elapsed * 1.8);
+    if (this.player.y + this.player.height > fogLine) this.player.reset();
+
+    this.glassHazards.forEach((hazard) => {
+      hazard.y += hazard.speed * dt;
+      hazard.x = hazard.baseX + Math.sin(this.elapsed * 1.25 + hazard.phase) * 26;
+      const hit =
+        this.player.x + this.player.width > hazard.x - hazard.width / 2 &&
+        this.player.x < hazard.x + hazard.width / 2 &&
+        this.player.y + this.player.height > hazard.y - hazard.height / 2 &&
+        this.player.y < hazard.y + hazard.height / 2;
+      if (hit) {
+        for (let i = 0; i < 18; i++) {
+          this.glassParticles.push({
+            x: hazard.x,
+            y: hazard.y,
+            vx: (Math.random() - 0.5) * 260,
+            vy: -80 - Math.random() * 220,
+            life: 0.7 + Math.random() * 0.6,
+            angle: Math.random() * Math.PI,
+            spin: (Math.random() - 0.5) * 8,
+          });
+        }
+        this.player.reset();
+      }
+      if (hazard.y > 730) {
+        hazard.y = 480 + Math.random() * 100;
+        hazard.baseX = 180 + ((hazard.baseX * 3) % 940);
+      }
+    });
+
+    this.obsidianPlanes.forEach((plane) => {
+      const cycle = (this.elapsed + plane.phase) % plane.period;
+      plane.warning = cycle >= plane.period - 2 && cycle < plane.period - 0.75;
+      plane.active = cycle < 1.15;
+      if (!plane.active) {
+        plane.triggered = false;
+        return;
+      }
+      if (!plane.triggered && this.playerIntersectsPlane(plane)) {
+        plane.triggered = true;
+        for (let i = 0; i < 32; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 120 + Math.random() * 280;
+          this.glassParticles.push({
+            x: plane.x,
+            y: plane.y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 80,
+            life: 0.8 + Math.random() * 1.1,
+            angle: Math.random() * Math.PI,
+            spin: (Math.random() - 0.5) * 12,
+            obsidian: true,
+          });
+        }
+        const tower = this.anemometerTowers[plane.linkedTower];
+        if (tower) {
+          Object.assign(tower, plane.safePosition);
+          tower.repositionFlash = 1;
+        }
+        this.player.reset();
+      }
+    });
+
+    this.anemometerTowers.forEach((tower) => {
+      if (tower.repositionFlash !== undefined) {
+        tower.repositionFlash = Math.max(0, tower.repositionFlash - dt * 1.8);
+      }
+    });
+    this.glassParticles.forEach((particle) => {
+      particle.life -= dt;
+      particle.vy += 620 * dt;
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      particle.angle += particle.spin * dt;
+    });
+    this.glassParticles = this.glassParticles.filter((particle) => particle.life > 0);
+  }
+
+  playerIntersectsPlane(plane) {
+    const cos = Math.cos(plane.angle);
+    const sin = Math.sin(plane.angle);
+    const planePolygon = [
+      [-plane.width / 2, -plane.height / 2],
+      [plane.width / 2, -plane.height / 2],
+      [plane.width / 2, plane.height / 2],
+      [-plane.width / 2, plane.height / 2],
+    ].map(([x, y]) => ({ x: plane.x + x * cos - y * sin, y: plane.y + x * sin + y * cos }));
+    const playerPolygon = [
+      { x: this.player.x, y: this.player.y },
+      { x: this.player.x + this.player.width, y: this.player.y },
+      { x: this.player.x + this.player.width, y: this.player.y + this.player.height },
+      { x: this.player.x, y: this.player.y + this.player.height },
+    ];
+    for (const polygon of [planePolygon, playerPolygon]) {
+      for (let i = 0; i < polygon.length; i++) {
+        const a = polygon[i];
+        const b = polygon[(i + 1) % polygon.length];
+        const edgeX = b.x - a.x;
+        const edgeY = b.y - a.y;
+        const axisX = -edgeY;
+        const axisY = edgeX;
+        const length = Math.hypot(axisX, axisY) || 1;
+        const x = axisX / length;
+        const y = axisY / length;
+        const project = (shape) => shape.map((point) => point.x * x + point.y * y);
+        const pa = project(planePolygon);
+        const pb = project(playerPolygon);
+        if (Math.max(...pa) < Math.min(...pb) || Math.max(...pb) < Math.min(...pa)) return false;
+      }
+    }
+    return true;
+  }
+
   complete() {
     this.state = "complete";
+    this.playVictorySound();
+    this.victoryTime = 0;
+    this.victoryParticles = Array.from({ length: 180 }, (_, i) => ({
+      x: 640 + (Math.random() - 0.5) * 180,
+      y: 360 + (Math.random() - 0.5) * 140,
+      vx: (Math.random() - 0.5) * 520,
+      vy: -180 - Math.random() * 420,
+      life: 1.8 + Math.random() * 2,
+      size: 2 + Math.random() * 5,
+      color: i % 3 === 0 ? "#9de5df" : i % 3 === 1 ? "#f5c57b" : "#fff1b8",
+    }));
     document.getElementById("endMessage").textContent =
       `Expedition time  ${this.elapsed.toFixed(1)}s`;
+    this.saveLevelResult(true, Math.round(this.challenge.score + this.challenge.remaining * 25));
     document.getElementById("endOverlay").classList.remove("hidden");
+  }
+
+  updateVictory(dt) {
+    this.victoryTime += dt;
+    this.victoryParticles.forEach((particle) => {
+      particle.life -= dt;
+      particle.vy += 520 * dt;
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+    });
+    this.victoryParticles = this.victoryParticles.filter((particle) => particle.life > 0);
+  }
+
+  drawVictory(ctx) {
+    if (this.state !== "complete" || document.body.classList.contains("atmospheric-off")) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    this.victoryParticles.forEach((particle) => {
+      ctx.globalAlpha = Math.min(1, particle.life);
+      ctx.fillStyle = particle.color;
+      ctx.shadowColor = particle.color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    const pulse = 0.5 + Math.sin(this.victoryTime * 4) * 0.5;
+    ctx.globalAlpha = 0.12 + pulse * 0.12;
+    ctx.strokeStyle = "#a7fff5";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(640, 360, 120 + pulse * 90, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawLevelFiveHazards(ctx) {
+    if (this.levelId !== "level5") return;
+    ctx.save();
+    this.obsidianPlanes.forEach((plane, index) => {
+      ctx.save();
+      ctx.translate(plane.x, plane.y);
+      ctx.rotate(plane.angle);
+      const pulse = 0.5 + (Math.sin(this.elapsed * 9 + index * 1.8) + 1) * 0.25;
+      ctx.fillStyle = plane.active
+        ? "rgba(191, 62, 54, 0.78)"
+        : plane.warning
+          ? `rgba(255, 156, 54, ${0.32 + pulse * 0.32})`
+          : "rgba(48, 43, 50, 0.78)";
+      ctx.strokeStyle = plane.active ? "#ffb066" : plane.warning ? "#ffca62" : "#7c4f3d";
+      ctx.lineWidth = plane.active ? 3 : plane.warning ? 2 : 1;
+      ctx.shadowColor = plane.active ? "#ff5a38" : "#ffad45";
+      ctx.shadowBlur = plane.active ? 26 : plane.warning ? 18 * pulse : 8;
+      ctx.fillRect(-plane.width / 2, -plane.height / 2, plane.width, plane.height);
+      ctx.strokeRect(-plane.width / 2, -plane.height / 2, plane.width, plane.height);
+      ctx.fillStyle = plane.active ? "#ffe7ba" : plane.warning ? "#ffd56e" : "#b66c4a";
+      ctx.font = "700 8px Rajdhani, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(plane.active ? "CLEAVAGE" : plane.warning ? "WARNING" : `PLANE 0${index + 1}`, 0, -plane.height / 2 - 16);
+      ctx.restore();
+    });
+
+    this.glassHazards.forEach((hazard) => {
+      ctx.save();
+      ctx.translate(hazard.x, hazard.y);
+      ctx.rotate(Math.sin(this.elapsed + hazard.phase) * 0.18);
+      ctx.shadowColor = "#80e2df";
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = "#a7fff5";
+      ctx.beginPath();
+      ctx.moveTo(0, -hazard.height / 2);
+      ctx.lineTo(hazard.width / 2, hazard.height / 2);
+      ctx.lineTo(-hazard.width / 2, hazard.height / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+
+    this.glassParticles.forEach((particle) => {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, particle.life * 2);
+      ctx.translate(particle.x, particle.y);
+      ctx.rotate(particle.angle);
+      ctx.fillStyle = particle.obsidian ? "#ff9b58" : "#a7fff5";
+      ctx.shadowBlur = particle.obsidian ? 8 : 0;
+      ctx.fillRect(-5, -3, 10, 6);
+      ctx.restore();
+    });
+    ctx.restore();
   }
 
   draw() {
@@ -866,20 +1297,20 @@ export class Game {
     this.anemometerTowers.forEach((tower) => this.drawAnemometerTower(ctx, tower));
     this.drawTowerSelection(ctx);
     this.drawFog(ctx);
-    this.drawObsidianPlanes(ctx);
-    this.drawGlassHazards(ctx);
     this.crystals.forEach((crystal) => this.drawCrystal(ctx, crystal));
     this.drawBeacon(ctx);
     this.platforms.forEach((platform) => this.drawPlatform(ctx, platform));
     this.shards.forEach((shard) => {
       if (!shard.collected) this.drawShard(ctx, shard);
     });
+    this.drawLevelFiveHazards(ctx);
     this.drawEmbers(ctx);
     this.drawVolcanicAsh(ctx);
     this.drawWindParticles(ctx);
     this.drawPlayer(ctx);
     this.drawHeatVignette(ctx);
     this.drawHud(ctx);
+    this.drawVictory(ctx);
 
     if (this.state === "paused") {
       ctx.fillStyle = "rgba(3, 9, 17, 0.62)";
@@ -1080,10 +1511,9 @@ export class Game {
 
   drawCalibrationConsole(ctx) {
     const wind = this.windPhysics;
-    const towerCount = this.anemometerTowers.length;
-    const width = towerCount <= 3 ? 530 : 830;
-    const x = this.width / 2 - width / 2;
+    const x = this.width / 2 - 265;
     const y = this.height - 136;
+    const width = 530;
     ctx.save();
     ctx.fillStyle = "rgba(8, 11, 16, 0.91)";
     ctx.fillRect(x, y, width, 112);
@@ -1099,7 +1529,7 @@ export class Game {
     ctx.fillStyle = "#b18a60";
     ctx.font = "700 9px Rajdhani, sans-serif";
     ctx.fillText(
-      `${String(towerCount).padStart(2, "0")}-TOWER CALIBRATION MATRIX`,
+      `${String(this.anemometerTowers.length).padStart(2, "0")}-TOWER CALIBRATION MATRIX`,
       x + 16,
       y + 19
     );
@@ -1112,9 +1542,9 @@ export class Game {
     ctx.fillText(wind.calibrationStatus, x + 300, y + 19);
 
     this.anemometerTowers.forEach((tower, index) => {
-      const gaugeWidth = towerCount <= 3 ? 148 : 152;
-      const gx = x + 16 + index * (gaugeWidth + 12);
+      const gx = x + 16 + index * 168;
       const gy = y + 38;
+      const gaugeWidth = 148;
       const gaugeHeight = 54;
       const stateColor =
         tower.calibrationState === "balanced"
@@ -1290,302 +1720,6 @@ export class Game {
     ctx.restore();
   }
 
-  updateObsidianPlanes(dt) {
-    if (this.levelId !== "level5") return;
-
-    this.obsidianPlanes.forEach((plane) => {
-      const cycleTime = (this.elapsed + plane.phase) % plane.period;
-      const warning = cycleTime >= plane.period - 2.0 && cycleTime < plane.period - 0.75;
-      const active = cycleTime < 1.15;
-      plane.warning = warning;
-      plane.active = active;
-
-      if (!active) {
-        plane.triggered = false;
-        return;
-      }
-
-      if (!plane.triggered && this.playerIntersectsObsidianPlane(plane)) {
-        plane.triggered = true;
-        this.shatterObsidianPlane(plane);
-
-        const tower = this.anemometerTowers[plane.linkedTower];
-        if (tower) {
-          tower.x = plane.safePosition.x;
-          tower.y = plane.safePosition.y;
-          tower.angle = plane.safePosition.angle;
-          tower.manualGain = plane.safePosition.manualGain;
-          tower.repositionFlash = 1;
-        }
-        this.player.reset();
-      }
-    });
-
-    this.anemometerTowers.forEach((tower) => {
-      if (tower.repositionFlash !== undefined) {
-        tower.repositionFlash = Math.max(0, (tower.repositionFlash || 0) - dt * 1.8);
-      }
-    });
-  }
-
-  playerIntersectsObsidianPlane(plane) {
-    const centerX = plane.x;
-    const centerY = plane.y;
-    const cos = Math.cos(plane.angle);
-    const sin = Math.sin(plane.angle);
-    const planePolygon = [
-      { x: -plane.width / 2, y: -plane.height / 2 },
-      { x: plane.width / 2, y: -plane.height / 2 },
-      { x: plane.width / 2, y: plane.height / 2 },
-      { x: -plane.width / 2, y: plane.height / 2 },
-    ].map((point) => ({
-      x: centerX + point.x * cos - point.y * sin,
-      y: centerY + point.x * sin + point.y * cos,
-    }));
-    const playerPolygon = [
-      { x: this.player.x, y: this.player.y },
-      { x: this.player.x + this.player.width, y: this.player.y },
-      { x: this.player.x + this.player.width, y: this.player.y + this.player.height },
-      { x: this.player.x, y: this.player.y + this.player.height },
-    ];
-    return this.polygonsIntersect(planePolygon, playerPolygon);
-  }
-
-  polygonsIntersect(polygonA, polygonB) {
-    const polygons = [polygonA, polygonB];
-    for (const polygon of polygons) {
-      for (let i = 0; i < polygon.length; i++) {
-        const current = polygon[i];
-        const next = polygon[(i + 1) % polygon.length];
-        const edgeX = next.x - current.x;
-        const edgeY = next.y - current.y;
-        const axisX = -edgeY;
-        const axisY = edgeX;
-        const length = Math.hypot(axisX, axisY) || 1;
-        const normalizedX = axisX / length;
-        const normalizedY = axisY / length;
-
-        let minA = Infinity;
-        let maxA = -Infinity;
-        let minB = Infinity;
-        let maxB = -Infinity;
-        polygonA.forEach((point) => {
-          const projection = point.x * normalizedX + point.y * normalizedY;
-          minA = Math.min(minA, projection);
-          maxA = Math.max(maxA, projection);
-        });
-        polygonB.forEach((point) => {
-          const projection = point.x * normalizedX + point.y * normalizedY;
-          minB = Math.min(minB, projection);
-          maxB = Math.max(maxB, projection);
-        });
-        if (maxA < minB || maxB < minA) return false;
-      }
-    }
-    return true;
-  }
-
-  shatterObsidianPlane(plane) {
-    for (let i = 0; i < 32; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 120 + Math.random() * 280;
-      this.glassParticles.push({
-        x: plane.x + (Math.random() - 0.5) * plane.width,
-        y: plane.y + (Math.random() - 0.5) * plane.height,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 80,
-        life: 0.8 + Math.random() * 1.1,
-        angle: Math.random() * Math.PI,
-        spin: (Math.random() - 0.5) * 12,
-        obsidian: true,
-      });
-    }
-  }
-
-  updateGlassHazards(dt) {
-    if (this.levelId !== "level5") return;
-    const fogLine = Math.max(300, 560 - this.elapsed * 1.8);
-    if (this.player.y + this.player.height > fogLine) {
-      this.player.reset();
-    }
-    this.glassHazards.forEach((hazard) => {
-      hazard.y += hazard.speed * dt;
-      hazard.x = hazard.baseX + Math.sin(this.elapsed * 1.25 + hazard.phase) * 26;
-
-      const overlaps =
-        this.player.x + this.player.width > hazard.x - hazard.width / 2 &&
-        this.player.x < hazard.x + hazard.width / 2 &&
-        this.player.y + this.player.height > hazard.y - hazard.height / 2 &&
-        this.player.y < hazard.y + hazard.height / 2;
-
-      if (overlaps) {
-        for (let i = 0; i < 18; i++) {
-          this.glassParticles.push({
-            x: hazard.x,
-            y: hazard.y,
-            vx: (Math.random() - 0.5) * 260,
-            vy: -80 - Math.random() * 220,
-            life: 0.7 + Math.random() * 0.6,
-            angle: Math.random() * Math.PI,
-            spin: (Math.random() - 0.5) * 8,
-          });
-        }
-        this.player.reset();
-      }
-
-      if (hazard.y > 730) {
-        hazard.y = 480 + Math.random() * 100;
-        hazard.baseX = 180 + ((hazard.baseX * 3) % 940);
-        for (let i = 0; i < 10; i++) {
-          this.glassParticles.push({
-            x: hazard.x,
-            y: 710,
-            vx: (Math.random() - 0.5) * 220,
-            vy: -100 - Math.random() * 180,
-            life: 0.5 + Math.random() * 0.5,
-            angle: Math.random() * Math.PI,
-            spin: (Math.random() - 0.5) * 8,
-          });
-        }
-      }
-    });
-
-    this.glassParticles.forEach((particle) => {
-      particle.life -= dt;
-      particle.vy += 620 * dt;
-      particle.x += particle.vx * dt;
-      particle.y += particle.vy * dt;
-      particle.angle += particle.spin * dt;
-    });
-    this.glassParticles = this.glassParticles.filter((particle) => particle.life > 0);
-  }
-
-  drawObsidianPlanes(ctx) {
-    if (this.levelId !== "level5") return;
-
-    ctx.save();
-    this.obsidianPlanes.forEach((plane, index) => {
-      const cycleTime = (this.elapsed + plane.phase) % plane.period;
-      plane.warning = cycleTime >= plane.period - 2.0 && cycleTime < plane.period - 0.75;
-      plane.active = cycleTime < 1.15;
-      const warningPulse = 0.5 + (Math.sin(this.elapsed * 9 + index * 1.8) + 1) * 0.25;
-
-      ctx.save();
-      ctx.translate(plane.x, plane.y);
-      ctx.rotate(plane.angle);
-
-      ctx.fillStyle = plane.active
-        ? "rgba(191, 62, 54, 0.74)"
-        : plane.warning
-          ? `rgba(255, 156, 54, ${0.32 + warningPulse * 0.32})`
-          : "rgba(48, 43, 50, 0.78)";
-      ctx.strokeStyle = plane.active
-        ? "#ffb066"
-        : plane.warning
-          ? "#ffca62"
-          : "#7c4f3d";
-      ctx.lineWidth = plane.active ? 3 : plane.warning ? 2 : 1;
-      ctx.shadowColor = plane.active ? "#ff5a38" : plane.warning ? "#ffad45" : "#6f4a39";
-      ctx.shadowBlur = plane.active ? 26 : plane.warning ? 18 * warningPulse : 8;
-      ctx.fillRect(-plane.width / 2, -plane.height / 2, plane.width, plane.height);
-      ctx.strokeRect(-plane.width / 2, -plane.height / 2, plane.width, plane.height);
-
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = plane.warning || plane.active
-        ? "#ffe18a"
-        : "rgba(177, 132, 104, 0.5)";
-      ctx.lineWidth = 1.4;
-      for (let i = -plane.width / 2 + 16; i < plane.width / 2; i += 28) {
-        ctx.beginPath();
-        ctx.moveTo(i, -plane.height / 2);
-        ctx.lineTo(i + 7, 0);
-        ctx.lineTo(i - 3, plane.height / 2);
-        ctx.stroke();
-      }
-
-      if (plane.warning || plane.active) {
-        ctx.setLineDash([6, 5]);
-        ctx.strokeStyle = plane.active
-          ? "rgba(255, 96, 56, 0.82)"
-          : `rgba(255, 188, 72, ${warningPulse})`;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(
-          -plane.width / 2 - 12,
-          -plane.height / 2 - 12,
-          plane.width + 24,
-          plane.height + 24
-        );
-        ctx.setLineDash([]);
-      }
-
-      ctx.fillStyle = plane.active ? "#ffe7ba" : plane.warning ? "#ffd56e" : "#b66c4a";
-      ctx.font = "700 8px Rajdhani, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(
-        plane.active ? "CLEAVAGE" : plane.warning ? "WARNING" : `PLANE 0${index + 1}`,
-        0,
-        -plane.height / 2 - 16
-      );
-      ctx.restore();
-    });
-    ctx.restore();
-
-    this.anemometerTowers.forEach((tower) => {
-      if (!tower.repositionFlash) return;
-      ctx.save();
-      ctx.translate(tower.x, tower.y - 208 * tower.scale);
-      ctx.strokeStyle = `rgba(255, 174, 86, ${tower.repositionFlash})`;
-      ctx.lineWidth = 3;
-      ctx.setLineDash([10, 7]);
-      ctx.beginPath();
-      ctx.arc(0, 0, (90 + (1 - tower.repositionFlash) * 42) * tower.scale, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    });
-  }
-
-  drawGlassHazards(ctx) {
-    if (this.levelId !== "level5") return;
-    ctx.save();
-    this.glassHazards.forEach((hazard) => {
-      ctx.save();
-      ctx.translate(hazard.x, hazard.y);
-      ctx.rotate(Math.sin(this.elapsed + hazard.phase) * 0.18);
-      ctx.shadowColor = "#80e2df";
-      ctx.shadowBlur = 14;
-      ctx.fillStyle = "rgba(135, 222, 217, 0.56)";
-      ctx.strokeStyle = "#baf8f1";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, -hazard.height / 2);
-      ctx.lineTo(hazard.width / 2, 0);
-      ctx.lineTo(hazard.width / 5, hazard.height / 2);
-      ctx.lineTo(-hazard.width / 2, hazard.height / 4);
-      ctx.lineTo(-hazard.width / 3, -hazard.height / 3);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    });
-    this.glassParticles.forEach((particle) => {
-      ctx.save();
-      ctx.translate(particle.x, particle.y);
-      ctx.rotate(particle.angle);
-      ctx.globalAlpha = Math.min(1, particle.life * 2);
-      ctx.fillStyle = particle.obsidian ? "#ff9b58" : "#a7fff5";
-      ctx.shadowColor = particle.obsidian ? "#ff5c32" : "#72d9d4";
-      ctx.shadowBlur = particle.obsidian ? 8 : 0;
-      ctx.fillRect(
-        particle.obsidian ? -5 : -4,
-        particle.obsidian ? -3 : -2,
-        particle.obsidian ? 10 : 8,
-        particle.obsidian ? 6 : 4
-      );
-      ctx.restore();
-    });
-    ctx.restore();
-  }
-
   drawFog(ctx) {
     ctx.save();
     ctx.globalCompositeOperation = "screen";
@@ -1594,7 +1728,7 @@ export class Game {
         this.elapsed * band.speed;
       const x = ((offset + 700) % (1280 + band.width)) - band.width;
       const risingY = this.levelId === "level5"
-        ? Math.max(320, band.y - this.elapsed * 1.8)
+        ? Math.max(300, band.y - this.elapsed * 1.8)
         : band.y;
       const fog = ctx.createRadialGradient(x + band.width / 2, risingY, 20, x + band.width / 2, risingY, band.width / 2);
       const centerAlpha = this.levelId === "level5" ? 0.18 : 0.10;
@@ -2106,7 +2240,7 @@ export class Game {
   }
 
   drawNavigationPaths(ctx) {
-    if (this.levelId !== "level3" && this.levelId !== "level5") return;
+    if (this.levelId !== "level3") return;
     ctx.save();
     ctx.setLineDash([10, 8]);
     ctx.lineWidth = 2;

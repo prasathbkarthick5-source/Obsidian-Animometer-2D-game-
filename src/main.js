@@ -17,6 +17,16 @@ function closeMenuPanels() {
   menuPanels.forEach((panel) => panel.classList.remove("open"));
 }
 
+function hideLevelBriefings() {
+  [
+    "tutorialOverlay",
+    "level2BriefingOverlay",
+    "level3BriefingOverlay",
+    "level4BriefingOverlay",
+    "level5BriefingOverlay",
+  ].forEach((id) => document.getElementById(id).classList.add("hidden"));
+}
+
 function beginExpedition() {
   closeMenuPanels();
   mainMenu.classList.add("hidden");
@@ -27,6 +37,7 @@ function beginExpedition() {
 }
 
 document.getElementById("playGameButton").addEventListener("click", () => {
+  hideLevelBriefings();
   game.setLevel("level1");
   game.resetCalibrationChallenge();
   game.playOpeningCinematic(() => {
@@ -39,6 +50,7 @@ document.getElementById("playGameButton").addEventListener("click", () => {
 });
 
 document.getElementById("quarryLevelButton").addEventListener("click", () => {
+  hideLevelBriefings();
   game.setLevel("level2");
   game.resetCalibrationChallenge();
   closeMenuPanels();
@@ -49,6 +61,7 @@ document.getElementById("quarryLevelButton").addEventListener("click", () => {
 });
 
 document.getElementById("ashenLevelButton").addEventListener("click", () => {
+  hideLevelBriefings();
   game.setLevel("level1");
   game.resetCalibrationChallenge();
   closeMenuPanels();
@@ -71,6 +84,7 @@ document.getElementById("level2StartButton").addEventListener("click", () => {
 });
 
 document.getElementById("azureLevelButton").addEventListener("click", () => {
+  hideLevelBriefings();
   game.setLevel("level3");
   game.resetCalibrationChallenge();
   closeMenuPanels();
@@ -87,6 +101,7 @@ document.getElementById("level3StartButton").addEventListener("click", () => {
 });
 
 document.getElementById("crosswindLevelButton").addEventListener("click", () => {
+  hideLevelBriefings();
   game.setLevel("level4");
   game.resetCalibrationChallenge();
   closeMenuPanels();
@@ -102,6 +117,7 @@ document.getElementById("level4StartButton").addEventListener("click", () => {
 });
 
 document.getElementById("obsidianLevelButton").addEventListener("click", () => {
+  hideLevelBriefings();
   game.setLevel("level5");
   game.resetCalibrationChallenge();
   closeMenuPanels();
