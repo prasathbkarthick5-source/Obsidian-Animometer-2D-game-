@@ -721,9 +721,58 @@ export class Game {
     const dt = Math.min((time - this.lastTime) / 1000, 1 / 20);
     this.lastTime = time;
     if (this.state === "running") this.update(dt);
+    this.updateGameplayHud();
     this.draw();
     this.input.endFrame();
     requestAnimationFrame((nextTime) => this.loop(nextTime));
+  }
+
+  updateGameplayHud() {
+    const levelInfo = {
+      level1: { number: "01", region: "ASHEN RIDGE", top: "RIDGE // 01" },
+      level2: { number: "02", region: "GLASS QUARRY", top: "QUARRY // 02" },
+      level3: { number: "03", region: "AZURE PEAK", top: "PEAK // 03" },
+      level5: { number: "05", region: "OBSIDIAN MASTERY", top: "MASTERY // 05" },
+    };
+    const info = levelInfo[this.levelId] || levelInfo.level1;
+    const balanced = this.anemometerTowers.filter(
+      (tower) => tower.calibrationState === "balanced"
+    ).length;
+    const seconds = Math.max(0, this.challenge.remaining);
+    const minutes = Math.floor(seconds / 60);
+    const remainder = Math.ceil(seconds % 60);
+    const targetKnots = this.windPhysics.targetSpeed / 0.514444;
+    const liveKnots = (this.windPhysics.averageSpeed || 0) / 0.514444;
+    const visibility = this.levelId === "level5"
+      ? Math.max(32, 100 - this.elapsed * 0.45)
+      : 100 - (this.levelId === "level3" ? 8 : 3) * (0.5 + 0.5 * Math.sin(this.elapsed * 0.18));
+
+    document.getElementById("topLevelName").textContent = info.top;
+    document.getElementById("hudLevel").textContent = info.number;
+    document.getElementById("hudRegion").textContent = info.region;
+    document.getElementById("hudTarget").textContent = targetKnots.toFixed(1);
+    document.getElementById("hudLive").textContent = liveKnots.toFixed(1);
+    document.getElementById("hudTime").textContent =
+      `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+    document.getElementById("hudCharges").textContent =
+      this.challenge.charges === Number.POSITIVE_INFINITY
+        ? "∞"
+        : String(this.challenge.charges);
+    document.getElementById("hudBalanced").textContent = String(balanced);
+    document.getElementById("hudTowerCount").textContent =
+      String(this.anemometerTowers.length);
+    document.getElementById("hudVisibility").textContent =
+      `${Math.max(0, Math.round(visibility))}%`;
+    document.getElementById("hudScore").textContent =
+      String(Math.max(0, Math.round(this.challenge.score))).padStart(6, "0");
+
+    const status = document.getElementById("hudStatus");
+    status.innerHTML =
+      this.state === "paused"
+        ? "<i></i> SYSTEM PAUSED"
+        : seconds <= 15
+          ? "<i></i> COUNTDOWN CRITICAL"
+          : "<i></i> SYSTEM ACTIVE";
   }
 
   update(dt) {
@@ -892,6 +941,7 @@ export class Game {
   }
 
   drawHud(ctx) {
+    return;
     ctx.fillStyle = "rgba(9, 20, 34, 0.88)";
     ctx.fillRect(24, 22, 214, 92);
     ctx.strokeStyle = "rgba(72, 145, 173, 0.28)";

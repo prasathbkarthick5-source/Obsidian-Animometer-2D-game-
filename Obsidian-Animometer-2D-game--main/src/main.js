@@ -111,6 +111,7 @@ document.querySelectorAll(".panel-back").forEach((button) => {
 document.getElementById("startButton").addEventListener("click", () => game.start());
 document.getElementById("restartButton").addEventListener("click", () => game.restart());
 document.getElementById("pauseButton").addEventListener("click", () => game.togglePause());
+document.getElementById("hudRestartButton").addEventListener("click", () => game.restart());
 
 document.getElementById("effectsToggle").addEventListener("change", (event) => {
   document.body.classList.toggle("atmospheric-off", !event.target.checked);

@@ -75,6 +75,37 @@ html, body {
 }
 .icon-button:hover { background: #111e30; color: #dffcff; }
 
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-status {
+  margin-right: 8px;
+  color: #78919f;
+  font: 700 8px "Rajdhani", sans-serif;
+  letter-spacing: 0.16em;
+}
+
+.hud-status i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #78bda4;
+  box-shadow: 0 0 8px rgba(120, 189, 164, 0.8);
+}
+
+.restart-control,
+.pause-control {
+  border: 1px solid #26384b;
+  background: #0e1a28;
+}
+
+.restart-control { font-size: 20px; }
+
 .canvas-wrap {
   position: relative;
   min-height: 0;
@@ -215,6 +246,11 @@ kbd {
 .menu-active .canvas-wrap {
   border: 0;
   border-radius: 0;
+}
+
+.menu-active .game-hud,
+.menu-active .tower-controls {
+  display: none;
 }
 
 .main-menu {
@@ -676,11 +712,124 @@ kbd {
   display: none;
 }
 
+.game-hud {
+  position: absolute;
+  z-index: 7;
+  left: 18px;
+  right: 18px;
+  top: 14px;
+  height: 82px;
+  display: grid;
+  grid-template-columns: 150px minmax(180px, 260px) 1fr;
+  align-items: stretch;
+  border: 1px solid rgba(112, 217, 220, 0.24);
+  border-radius: 6px;
+  background:
+    linear-gradient(90deg, rgba(8, 18, 31, 0.96), rgba(10, 21, 34, 0.88)),
+    radial-gradient(circle at 50% 0%, rgba(112, 217, 220, 0.12), transparent 45%);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38), inset 0 1px rgba(205, 247, 248, 0.04);
+  backdrop-filter: blur(7px);
+  pointer-events: none;
+}
+
+.hud-level {
+  display: grid;
+  grid-template-columns: 1fr 56px;
+  grid-template-rows: 20px 1fr;
+  align-items: center;
+  padding: 11px 14px;
+  border-right: 1px solid rgba(112, 217, 220, 0.14);
+  background: linear-gradient(135deg, rgba(70, 145, 173, 0.12), transparent);
+}
+
+.hud-level span,
+.hud-wind span,
+.hud-metric span {
+  color: #789caf;
+  font: 700 8px "Rajdhani", sans-serif;
+  letter-spacing: 0.18em;
+}
+
+.hud-level strong {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  color: #dffcff;
+  font: 700 34px "Rajdhani", sans-serif;
+  text-align: right;
+  text-shadow: 0 0 16px rgba(112, 217, 220, 0.22);
+}
+
+.hud-level small {
+  align-self: end;
+  color: #a6bcc6;
+  font: 700 9px "Rajdhani", sans-serif;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+.hud-wind {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-right: 1px solid rgba(112, 217, 220, 0.14);
+}
+
+.wind-target,
+.wind-live {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 9px 12px;
+}
+
+.wind-live {
+  border-left: 1px solid rgba(112, 217, 220, 0.10);
+}
+
+.hud-wind strong {
+  margin-top: 5px;
+  color: #e8fbf9;
+  font: 700 18px "Rajdhani", sans-serif;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.hud-wind strong b {
+  color: #a9e2df;
+  font-size: 26px;
+}
+
+.hud-metrics {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(74px, 1fr));
+}
+
+.hud-metric {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8px 10px;
+  border-right: 1px solid rgba(112, 217, 220, 0.10);
+}
+
+.hud-metric:last-child { border-right: 0; }
+
+.hud-metric strong {
+  margin-top: 6px;
+  color: #d9f1f2;
+  font: 700 18px "Rajdhani", sans-serif;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.hud-metric strong b { color: #d9f1f2; }
+.time-metric strong { color: #f1d2a0; }
+.score-metric strong { color: #78d6ca; }
+
 .tower-controls {
   position: absolute;
   z-index: 6;
   right: 18px;
-  top: 18px;
+  top: 112px;
   display: grid;
   grid-template-columns: auto auto auto auto;
   align-items: center;
@@ -809,6 +958,24 @@ kbd {
 }
 
 @media (max-width: 900px) {
+  .game-hud {
+    left: 8px;
+    right: 8px;
+    top: 8px;
+    height: 70px;
+    grid-template-columns: 112px 150px 1fr;
+  }
+
+  .hud-level { padding: 8px 9px; grid-template-columns: 1fr 42px; }
+  .hud-level strong { font-size: 28px; }
+  .hud-wind strong { font-size: 14px; }
+  .hud-wind strong b { font-size: 20px; }
+  .hud-metrics { grid-template-columns: repeat(3, minmax(54px, 1fr)); }
+  .hud-metric { padding: 7px 6px; }
+  .hud-metric:nth-child(4),
+  .hud-metric:nth-child(5) { display: none; }
+  .tower-controls { top: 88px; }
+
   .main-menu {
     grid-template-columns: 1fr;
     align-content: center;
