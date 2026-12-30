@@ -111,6 +111,13 @@ export class Game {
       outcome: "running",
       streak: 0,
     };
+    this.audio = null;
+    this.ambientGain = null;
+    this.rotorOscillator = null;
+    this.rotorGain = null;
+    this.lastWarningTone = -10;
+    this.victoryTime = 0;
+    this.victoryParticles = [];
     this.windConduits = [
       { from: 0, to: 1, efficiency: 0.72, seal: 0.96, phase: 0.2 },
       { from: 1, to: 2, efficiency: 0.76, seal: 0.98, phase: 1.7 },
@@ -268,6 +275,7 @@ export class Game {
   applyTowerAction(action) {
     const tower = this.anemometerTowers[this.selectedTower];
     if (!tower) return;
+    this.playMechanicalTick();
     if (
       this.challenge.active &&
       this.challenge.outcome === "running" &&
@@ -483,6 +491,7 @@ export class Game {
       Math.min(2.5, tower.manualGain * tower.targetGauge / actual)
     );
     if (challenge.charges !== Number.POSITIVE_INFINITY) challenge.charges -= 1;
+    this.playMechanicalTick();
     challenge.equilibrium = Math.max(0, challenge.equilibrium - 0.18);
     challenge.score = Math.max(0, challenge.score - 20);
     this.windPhysics.calibrationFeedback =
@@ -498,6 +507,7 @@ export class Game {
     challenge.active = false;
 
     if (success) {
+      this.playVictorySound();
       const timeBonus = Math.round(challenge.remaining * 25);
       const chargeBonus = challenge.charges === Number.POSITIVE_INFINITY
         ? 300
@@ -604,6 +614,11 @@ export class Game {
       this.challenge.status = "LEVEL 3 // HARD";
     }
     this.selectedTower = 0;
+    const targetRange = document.getElementById("targetSpeedRange");
+    const baseRange = document.getElementById("baseWindRange");
+    if (targetRange) targetRange.value = String(Math.round(this.windPhysics.targetSpeed / 0.514444));
+    if (baseRange) baseRange.value = String((this.windPhysics.baseSpeed / 0.514444).toFixed(1));
+    this.updateHud();
   }
 
   resize() {
@@ -611,7 +626,146 @@ export class Game {
     this.canvas.height = this.height;
   }
 
+  initAudio() {
+    if (this.audio) {
+      if (this.audio.state === "suspended") this.audio.resume();
+      return;
+    }
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    this.audio = new AudioContext();
+
+    const master = this.audio.createGain();
+    master.gain.value = 0.28;
+    master.connect(this.audio.destination);
+    this.masterGain = master;
+
+    const ambient = this.audio.createOscillator();
+    const ambientGain = this.audio.createGain();
+    ambient.type = "sawtooth";
+    ambient.frequency.value = 43;
+    ambientGain.gain.value = 0.025;
+    ambient.connect(ambientGain);
+    ambientGain.connect(master);
+    ambient.start();
+    this.ambientGain = ambientGain;
+
+    const rumble = this.audio.createOscillator();
+    const rumbleGain = this.audio.createGain();
+    rumble.type = "triangle";
+    rumble.frequency.value = 31;
+    rumbleGain.gain.value = 0.018;
+    rumble.connect(rumbleGain);
+    rumbleGain.connect(master);
+    rumble.start();
+    this.rumbleGain = rumbleGain;
+
+    const rotor = this.audio.createOscillator();
+    const rotorGain = this.audio.createGain();
+    rotor.type = "sine";
+    rotor.frequency.value = 68;
+    rotorGain.gain.value = 0.012;
+    rotor.connect(rotorGain);
+    rotorGain.connect(master);
+    rotor.start();
+    this.rotorOscillator = rotor;
+    this.rotorGain = rotorGain;
+  }
+
+  playTone(frequency, duration = 0.25, type = "sine", volume = 0.07, delay = 0) {
+    this.initAudio();
+    if (!this.audio) return;
+    const start = this.audio.currentTime + delay;
+    const oscillator = this.audio.createOscillator();
+    const gain = this.audio.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, start);
+    gain.gain.setValueAtTime(volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+    oscillator.connect(gain);
+    gain.connect(this.masterGain);
+    oscillator.start(start);
+    oscillator.stop(start + duration);
+  }
+
+  playMechanicalTick() {
+    this.playTone(180, 0.08, "square", 0.025);
+  }
+
+  playWarningSound() {
+    if (this.elapsed - this.lastWarningTone < 2.5) return;
+    this.lastWarningTone = this.elapsed;
+    this.playTone(126, 0.18, "sawtooth", 0.06);
+    this.playTone(96, 0.28, "sawtooth", 0.045, 0.24);
+  }
+
+  playVictorySound() {
+    [262, 330, 392, 523].forEach((frequency, index) => {
+      this.playTone(frequency, 0.72, "triangle", 0.09, index * 0.11);
+    });
+  }
+
+  playShardSound() {
+    this.playTone(660, 0.18, "sine", 0.055);
+    this.playTone(880, 0.26, "triangle", 0.04, 0.08);
+  }
+
+  playOpeningCinematic(onComplete) {
+    this.initAudio();
+    this.playTone(58, 2.8, "sine", 0.09);
+    this.playTone(87, 2.2, "triangle", 0.055, 0.4);
+
+    const overlay = document.getElementById("storyCinematic");
+    const eyebrow = document.getElementById("cinematicEyebrow");
+    const title = document.getElementById("cinematicTitle");
+    const text = document.getElementById("cinematicText");
+    const scenes = [
+      ["THE LAST SURVEY // CHAPTER I", "THE WIND WENT SILENT", "Beneath the obsidian crown, the ancient anemometers waited for a hand brave enough to wake them."],
+      ["VOLCANIC GLASS // CHAPTER II", "THE QUARRY REMEMBERED", "Its furnace doors opened. Prism light returned to the forgotten instruments—one tower at a time."],
+      ["AETHER GUILD // FINAL DIRECTIVE", "BRING THE SKY BACK", "Tune the rotors. Bind the wind. Restore the balance before the quarry falls still."],
+    ];
+
+    overlay.classList.remove("hidden");
+    let sceneIndex = 0;
+    const progress = overlay.querySelector(".cinematic-progress i");
+    progress.style.animation = "none";
+    void progress.offsetWidth;
+    progress.style.animation = "cinematicProgress 5s linear both";
+
+    const showScene = () => {
+      const scene = scenes[sceneIndex];
+      eyebrow.textContent = scene[0];
+      title.textContent = scene[1];
+      text.textContent = scene[2];
+      const copy = overlay.querySelector(".cinematic-copy");
+      copy.style.animation = "none";
+      void copy.offsetWidth;
+      copy.style.animation = "cinematicCopy 900ms 160ms cubic-bezier(.2,.7,.2,1) both";
+      progress.style.animation = "none";
+      void progress.offsetWidth;
+      progress.style.animation = "cinematicProgress 5s linear both";
+      if (sceneIndex < scenes.length - 1) {
+        this.cinematicTimer = window.setTimeout(() => {
+          sceneIndex += 1;
+          showScene();
+        }, 5000);
+      } else {
+        this.cinematicTimer = window.setTimeout(finish, 5000);
+      }
+    };
+
+    const finish = () => {
+      window.clearTimeout(this.cinematicTimer);
+      overlay.classList.add("hidden");
+      if (onComplete) onComplete();
+    };
+
+    document.getElementById("skipCinematicButton").onclick = finish;
+    showScene();
+  }
+
   start() {
+    this.initAudio();
     document.getElementById("startOverlay").classList.add("hidden");
     this.resetCalibrationChallenge();
     this.lastTime = performance.now();
@@ -621,6 +775,7 @@ export class Game {
   }
 
   restart() {
+    this.initAudio();
     document.getElementById("endOverlay").classList.add("hidden");
     this.player.reset();
     this.elapsed = 0;
@@ -647,10 +802,74 @@ export class Game {
     }
   }
 
+  updateAtmosphericAudio() {
+    if (!this.audio) return;
+    const now = this.audio.currentTime;
+    const speed = this.windPhysics.currentSpeed || this.windPhysics.baseSpeed;
+    const windLevel = Math.max(0.006, Math.min(0.04, speed / 1000));
+    if (this.ambientGain) {
+      this.ambientGain.gain.setTargetAtTime(windLevel, now, 0.12);
+    }
+    if (this.rotorOscillator && this.rotorGain) {
+      const averageTowerSpeed = this.anemometerTowers.reduce((sum, tower) => sum + (tower.speed || 0), 0) /
+        Math.max(1, this.anemometerTowers.length);
+      this.rotorOscillator.frequency.setTargetAtTime(48 + averageTowerSpeed * 5, now, 0.08);
+      this.rotorGain.gain.setTargetAtTime(0.008 + averageTowerSpeed * 0.002, now, 0.08);
+    }
+  }
+
+  updateHud() {
+    const levelNames = {
+      level1: "01 // ASHEN RIDGE",
+      level2: "02 // GLASS QUARRY",
+      level3: "03 // AZURE PEAK",
+    };
+    const levelName = levelNames[this.levelId] || levelNames.level1;
+    const targetKnots = this.windPhysics.targetSpeed / 0.514444;
+    const liveKnots = (this.windPhysics.averageSpeed || this.windPhysics.baseSpeed) / 0.514444;
+    const balanced = this.anemometerTowers.filter(
+      (tower) => tower.calibrationState === "balanced"
+    ).length;
+    const charges = this.challenge.charges === Number.POSITIVE_INFINITY
+      ? "∞ CHARGES"
+      : `${this.challenge.charges} CHARGES`;
+    const minutes = Math.floor(this.challenge.remaining / 60);
+    const seconds = Math.floor(this.challenge.remaining % 60);
+    const visibility = Math.max(38, 100 - this.volcanicAsh.reduce((sum, ash) => {
+      return sum + (ash.y > 580 ? 0.02 : 0);
+    }, 0));
+
+    document.getElementById("hudLevel").textContent = levelName;
+    document.getElementById("levelName").textContent =
+      this.levelId === "level1" ? "ASHEN RIDGE // 01"
+        : this.levelId === "level2" ? "GLASS QUARRY // 02"
+          : "AZURE PEAK // 03";
+    document.getElementById("hudTarget").textContent = targetKnots.toFixed(1);
+    document.getElementById("hudWind").textContent = liveKnots.toFixed(1);
+    document.getElementById("hudTime").textContent =
+      `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    document.getElementById("hudCharges").textContent = charges;
+    document.getElementById("hudBalanced").textContent = String(balanced);
+    document.getElementById("hudTowerCount").textContent = String(this.anemometerTowers.length);
+    document.getElementById("hudVisibility").textContent = `${Math.round(visibility)}%`;
+    document.getElementById("hudScore").textContent =
+      String(Math.round(this.challenge.score)).padStart(6, "0");
+
+    const status = document.getElementById("liveStatus");
+    if (status) {
+      status.innerHTML = this.windPhysics.feedbackTone === "correct"
+        ? "<i></i> SYSTEM BALANCED"
+        : this.windPhysics.feedbackTone === "warning"
+          ? "<i></i> WIND WARNING"
+          : "<i></i> CALIBRATING";
+    }
+  }
+
   loop(time) {
     const dt = Math.min((time - this.lastTime) / 1000, 1 / 20);
     this.lastTime = time;
     if (this.state === "running") this.update(dt);
+    if (this.state === "complete") this.updateVictory(dt);
     this.draw();
     this.input.endFrame();
     requestAnimationFrame((nextTime) => this.loop(nextTime));
@@ -661,6 +880,11 @@ export class Game {
     this.updateTowerControls(dt);
     this.updateWindPhysics(dt);
     this.updateCalibrationChallenge(dt);
+    this.updateAtmosphericAudio();
+    this.updateHud();
+    if (this.windPhysics.feedbackTone === "warning" && this.challenge.remaining < 20) {
+      this.playWarningSound();
+    }
     this.player.update(this.input, dt);
     this.player.vy += 1800 * dt;
     Physics.resolvePlayer(this.player, this.platforms, dt);
@@ -672,6 +896,7 @@ export class Game {
       if (Math.hypot(dx, dy) < 44) {
         shard.collected = true;
         this.collected += 1;
+        this.playShardSound();
       }
     }
 
@@ -689,9 +914,55 @@ export class Game {
 
   complete() {
     this.state = "complete";
+    this.playVictorySound();
+    this.victoryTime = 0;
+    this.victoryParticles = Array.from({ length: 180 }, (_, i) => ({
+      x: 640 + (Math.random() - 0.5) * 180,
+      y: 360 + (Math.random() - 0.5) * 140,
+      vx: (Math.random() - 0.5) * 520,
+      vy: -180 - Math.random() * 420,
+      life: 1.8 + Math.random() * 2,
+      size: 2 + Math.random() * 5,
+      color: i % 3 === 0 ? "#9de5df" : i % 3 === 1 ? "#f5c57b" : "#fff1b8",
+    }));
     document.getElementById("endMessage").textContent =
       `Expedition time  ${this.elapsed.toFixed(1)}s`;
     document.getElementById("endOverlay").classList.remove("hidden");
+  }
+
+  updateVictory(dt) {
+    this.victoryTime += dt;
+    this.victoryParticles.forEach((particle) => {
+      particle.life -= dt;
+      particle.vy += 520 * dt;
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+    });
+    this.victoryParticles = this.victoryParticles.filter((particle) => particle.life > 0);
+  }
+
+  drawVictory(ctx) {
+    if (this.state !== "complete" || document.body.classList.contains("atmospheric-off")) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    this.victoryParticles.forEach((particle) => {
+      ctx.globalAlpha = Math.min(1, particle.life);
+      ctx.fillStyle = particle.color;
+      ctx.shadowColor = particle.color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    const pulse = 0.5 + Math.sin(this.victoryTime * 4) * 0.5;
+    ctx.globalAlpha = 0.12 + pulse * 0.12;
+    ctx.strokeStyle = "#a7fff5";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(640, 360, 120 + pulse * 90, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
   draw() {
@@ -720,6 +991,7 @@ export class Game {
     this.drawPlayer(ctx);
     this.drawHeatVignette(ctx);
     this.drawHud(ctx);
+    this.drawVictory(ctx);
 
     if (this.state === "paused") {
       ctx.fillStyle = "rgba(3, 9, 17, 0.62)";
@@ -937,7 +1209,11 @@ export class Game {
 
     ctx.fillStyle = "#b18a60";
     ctx.font = "700 9px Rajdhani, sans-serif";
-    ctx.fillText("THREE-TOWER CALIBRATION MATRIX", x + 16, y + 19);
+    ctx.fillText(
+      `${String(this.anemometerTowers.length).padStart(2, "0")}-TOWER CALIBRATION MATRIX`,
+      x + 16,
+      y + 19
+    );
     ctx.fillStyle =
       wind.feedbackTone === "correct"
         ? "#78d6a2"

@@ -207,6 +207,107 @@ kbd {
   display: none;
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.live-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #77909f;
+  font: 700 9px "Rajdhani", sans-serif;
+  letter-spacing: 0.15em;
+}
+
+.live-status i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #78d6a2;
+  box-shadow: 0 0 10px #78d6a2;
+}
+
+.restart-button {
+  border: 1px solid transparent;
+  font-size: 20px;
+}
+
+.restart-button:hover {
+  border-color: #284760;
+}
+
+.game-hud {
+  position: absolute;
+  z-index: 5;
+  left: 18px;
+  right: 18px;
+  top: 18px;
+  display: grid;
+  grid-template-columns: 1.35fr repeat(7, minmax(86px, 1fr));
+  gap: 5px;
+  pointer-events: none;
+}
+
+.hud-module {
+  min-height: 58px;
+  padding: 9px 10px 7px;
+  border: 1px solid rgba(112, 183, 195, 0.24);
+  background: linear-gradient(135deg, rgba(8, 18, 31, 0.92), rgba(7, 12, 21, 0.82));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(5px);
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
+}
+
+.hud-module small,
+.hud-module strong {
+  display: block;
+}
+
+.hud-module small {
+  margin-bottom: 5px;
+  color: #718b9b;
+  font: 700 8px "Rajdhani", sans-serif;
+  letter-spacing: 0.16em;
+}
+
+.hud-module strong {
+  color: #edfafa;
+  font: 800 16px "Rajdhani", sans-serif;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.hud-module strong.cyan {
+  color: #91d7dc;
+}
+
+.hud-module strong em {
+  color: #78919b;
+  font-size: 9px;
+  font-style: normal;
+}
+
+.hud-level {
+  border-color: rgba(207, 154, 99, 0.34);
+}
+
+.hud-level strong {
+  color: #dcbf94;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.hud-score {
+  border-color: rgba(214, 180, 111, 0.38);
+}
+
+.hud-score strong {
+  color: #efd39b;
+}
+
 .menu-active {
   grid-template-rows: 0 minmax(0, 1fr);
   padding: 0;
@@ -756,6 +857,133 @@ kbd {
   display: none;
 }
 
+.menu-active .game-hud {
+  display: none;
+}
+
+.story-cinematic {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  align-content: end;
+  padding: clamp(60px, 10vh, 120px) clamp(48px, 9vw, 140px);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 72% 44%, rgba(245, 134, 62, 0.24), transparent 22%),
+    linear-gradient(90deg, rgba(4, 7, 11, 0.98), rgba(8, 10, 14, 0.58), rgba(12, 8, 9, 0.9)),
+    #090b10;
+  transition: opacity 500ms ease;
+}
+
+.story-cinematic.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.story-cinematic::before {
+  content: "";
+  position: absolute;
+  right: 5%;
+  top: 8%;
+  width: min(520px, 48vw);
+  height: 68%;
+  border: 1px solid rgba(216, 158, 96, 0.18);
+  clip-path: polygon(50% 0, 86% 22%, 100% 62%, 72% 100%, 22% 92%, 0 48%, 22% 18%);
+  background:
+    radial-gradient(circle at 50% 45%, rgba(255, 188, 108, 0.25), transparent 8%),
+    radial-gradient(circle at 50% 45%, rgba(181, 98, 52, 0.14), transparent 24%),
+    linear-gradient(145deg, transparent 48%, rgba(201, 120, 67, 0.12) 49%, transparent 51%);
+  filter: drop-shadow(0 0 30px rgba(224, 111, 55, 0.14));
+  animation: cinematicArtifact 12s ease-in-out infinite;
+}
+
+.cinematic-bars::before,
+.cinematic-bars::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  width: 100%;
+  height: 8%;
+  background: #020304;
+  animation: cinematicBars 1.2s cubic-bezier(.7, 0, .2, 1) both;
+}
+
+.cinematic-bars::before { top: 0; }
+.cinematic-bars::after { bottom: 0; }
+
+.cinematic-vignette {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 180px 70px rgba(0, 0, 0, 0.88);
+}
+
+.cinematic-copy {
+  position: relative;
+  z-index: 4;
+  max-width: 670px;
+  text-shadow: 0 5px 25px #000;
+  animation: cinematicCopy 900ms 160ms cubic-bezier(.2,.7,.2,1) both;
+}
+
+.cinematic-copy p:first-child {
+  margin: 0 0 10px;
+  color: #c99562;
+  font: 700 12px "Rajdhani", sans-serif;
+  letter-spacing: 0.38em;
+}
+
+.cinematic-copy h2 {
+  margin: 0;
+  color: #eee5d5;
+  font: 700 clamp(42px, 6vw, 74px)/0.9 "Rajdhani", sans-serif;
+  letter-spacing: 0.07em;
+}
+
+.cinematic-copy p:last-child {
+  max-width: 590px;
+  margin: 18px 0 0;
+  color: #aaaead;
+  font: 500 15px/1.7 "Manrope", sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.cinematic-progress {
+  position: absolute;
+  z-index: 5;
+  left: clamp(48px, 9vw, 140px);
+  right: clamp(48px, 9vw, 140px);
+  bottom: 38px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.cinematic-progress i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #cf9861;
+  transform-origin: left;
+  animation: cinematicProgress 5s linear both;
+}
+
+#skipCinematicButton {
+  position: absolute;
+  z-index: 5;
+  right: clamp(48px, 9vw, 140px);
+  bottom: 62px;
+  border: 1px solid rgba(207, 152, 97, 0.38);
+  border-radius: 2px;
+  padding: 8px 12px;
+  background: rgba(8, 10, 14, 0.68);
+  color: #b89a7a;
+  font: 700 9px "Rajdhani", sans-serif;
+  letter-spacing: 0.18em;
+  cursor: pointer;
+}
+
 .tutorial-card {
   width: min(560px, calc(100% - 40px));
 }
@@ -808,6 +1036,36 @@ kbd {
   100% { transform: translateY(-120px); opacity: 0; }
 }
 
+.overlay:not(.hidden) .overlay-card,
+.menu-panel.open {
+  animation: tacticalReveal 520ms cubic-bezier(.2,.75,.2,1) both;
+}
+
+@keyframes tacticalReveal {
+  from { opacity: 0; transform: translateY(18px) scale(0.985); filter: blur(5px); }
+  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+
+@keyframes cinematicBars {
+  from { transform: scaleY(4); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes cinematicCopy {
+  from { opacity: 0; transform: translateY(28px); filter: blur(8px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+@keyframes cinematicProgress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes cinematicArtifact {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-12px) rotate(2deg); }
+}
+
 @media (max-width: 900px) {
   .main-menu {
     grid-template-columns: 1fr;
@@ -823,4 +1081,21 @@ kbd {
   .menu-status { display: none; }
   .level-grid { grid-template-columns: 1fr; }
   .level-card { min-height: 118px; }
+  .game-hud {
+    left: 8px;
+    right: 8px;
+    top: 8px;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .hud-module {
+    min-height: 48px;
+    padding: 6px 7px;
+  }
+  .hud-module:nth-child(n + 5),
+  .hud-level {
+    display: none;
+  }
+  .live-status {
+    display: none;
+  }
 }

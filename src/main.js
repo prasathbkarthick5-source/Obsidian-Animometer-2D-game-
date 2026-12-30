@@ -29,11 +29,13 @@ function beginExpedition() {
 document.getElementById("playGameButton").addEventListener("click", () => {
   game.setLevel("level1");
   game.resetCalibrationChallenge();
-  closeMenuPanels();
-  mainMenu.classList.add("hidden");
-  document.querySelector(".topbar").classList.remove("hidden");
-  document.querySelector(".game-shell").classList.remove("menu-active");
-  document.getElementById("tutorialOverlay").classList.remove("hidden");
+  game.playOpeningCinematic(() => {
+    closeMenuPanels();
+    mainMenu.classList.add("hidden");
+    document.querySelector(".topbar").classList.remove("hidden");
+    document.querySelector(".game-shell").classList.remove("menu-active");
+    document.getElementById("tutorialOverlay").classList.remove("hidden");
+  });
 });
 
 document.getElementById("quarryLevelButton").addEventListener("click", () => {
@@ -94,6 +96,10 @@ document.querySelectorAll(".panel-back").forEach((button) => {
 
 document.getElementById("startButton").addEventListener("click", () => game.start());
 document.getElementById("restartButton").addEventListener("click", () => game.restart());
+document.getElementById("restartTopButton").addEventListener("click", () => {
+  game.resetCalibrationChallenge();
+  game.restart();
+});
 document.getElementById("pauseButton").addEventListener("click", () => game.togglePause());
 
 document.getElementById("effectsToggle").addEventListener("change", (event) => {
